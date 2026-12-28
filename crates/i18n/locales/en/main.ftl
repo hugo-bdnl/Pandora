@@ -62,6 +62,7 @@ category-moon = Moon
 category-dwarf-planet = Dwarf planet
 category-asteroid = Asteroid
 category-test-mass = Test mass
+category-debris-cluster = Debris cluster
 category-meteor = Meteor
 category-small-body = Small body
 ui-model-kepler-conic = Keplerian conic (analytic)
@@ -195,6 +196,7 @@ ui-model-leinhardt-stewart-2012-regime = Collision regime of Leinhardt and Stewa
 ui-model-roche-fluid-murray-dermott-1999 = Fluid Roche limit (Murray and Dermott 1999)
 ui-model-impact-perfect-merge = Perfect merger of the two bodies
 ui-model-tidal-entry-geometry = Geometry at entry below the Roche limit
+ui-model-disruption-mp20 = Bound and escaped parts at disruption (published model; two clusters: Pandora construction)
 
 # Types d'événement (U3b), un libellé par `EventKind` de `content`
 ui-event-kind-modify-body = Body change
@@ -208,8 +210,9 @@ ui-journal-creation-meteor = Creation: meteor
 ui-event-kind-remove-body = Body removal
 ui-event-kind-set-fidelity = Fidelity change
 ui-event-kind-impact = Impact
-ui-event-kind-tidal-warning = Tidal disruption (warning)
+ui-event-kind-tidal-warning = Tidal limit (warning)
 ui-event-kind-long-advance = Advance of more than 100 years
+ui-event-kind-disruption = Body disruption
 
 # Événements : bouton, panneau, date, origine et statut (U3a, U3e)
 ui-events-button = Events
@@ -243,7 +246,8 @@ ui-journal-goto = Go to
 ui-journal-skip-reason = Skipped: { $reason }
 ui-journal-raw-reason = Detail: { $reason }
 ui-journal-object-pair = { $first } and { $second }
-ui-journal-tidal-group = Tidal disruption not simulated: { $body } below the Roche limit of { $primary } (entries: { $count }, last on { $date } UTC)
+ui-journal-tidal-group = { $body }: below the tidal limit of a fluid body ({ $primary }). Unknown cohesion, disruption not computed (entries: { $count }, last on { $date } UTC)
+ui-journal-tidal-star-group = { $body }: below the tidal limit ({ $primary }). Mass loss of a star not computed (entries: { $count }, last on { $date } UTC)
 ui-journal-group-expand = Show entries
 ui-journal-group-collapse = Hide entries
 
@@ -262,7 +266,8 @@ ui-notice-view-report = View report
 ui-notice-goto = Go to body
 ui-notice-catalog-absorbed = Asteroids absorbed: { $body } (count: { $count }, last on { $date } UTC)
 ui-notice-event-warnings = Event { $event }: { $warnings }
-ui-notice-tidal-group = Tidal disruption not simulated: { $body } below the Roche limit of { $primary } (entries: { $count }, last on { $date } UTC)
+ui-notice-tidal-group = { $body }: below the tidal limit of a fluid body ({ $primary }). Unknown cohesion, disruption not computed (entries: { $count }, last on { $date } UTC)
+ui-notice-tidal-star-group = { $body }: below the tidal limit ({ $primary }). Mass loss of a star not computed (entries: { $count }, last on { $date } UTC)
 
 # Panneau du corps : grandeurs et boutons d'événement (U3f)
 ui-row-luminosity = Luminosity
@@ -428,6 +433,7 @@ ui-dissolve-motif-hill-exit = moon beyond half the Hill radius (scheme change)
 ui-dissolve-motif-intrusion = massive body inside the Hill sphere (scheme change)
 ui-dissolve-motif-planet-removed = planet removed
 ui-dissolve-motif-last-moon-removed = last moon removed
+ui-dissolve-motif-disrupted = body disrupted
 ui-row-speed-star = Speed relative to the star
 ui-row-distance-star = Distance to the star
 ui-report-parties = Projectile: { $projectile }, target: { $target }

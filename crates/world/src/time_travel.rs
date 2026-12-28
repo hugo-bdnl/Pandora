@@ -222,6 +222,7 @@ impl World {
                 .collect(),
             oblate: Arc::default(),
             local_ids: Vec::new(),
+            debris: std::collections::BTreeSet::new(),
             systems: self.systems.clone(),
         }
     }

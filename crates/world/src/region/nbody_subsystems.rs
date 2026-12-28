@@ -265,6 +265,23 @@ impl Subsystems {
     }
 }
 
+/// Le membre de rang d'origine `rank` (0 : la planète) du système `system` devient un amas, seul : le système est-il
+/// dissous (EVA § 2.4) ? Oui pour la planète, pour une lune à figure propre, et pour toute lune d'un système dont les
+/// `ΔJ_n` ne sont pas nuls. Règle unique de la rupture et de la reformation au changement de niveau.
+pub(crate) fn cluster_dissolves(context: &SystemsContext, system: usize, rank: usize) -> bool {
+    let Some(def) = context.defs.get(system) else {
+        return false;
+    };
+    let Some(moon) = rank.checked_sub(1) else {
+        return true;
+    };
+    // Constantes de `defs`, pas `context.oblate` : ce dernier peut avoir été filtré de ses amas, et survivre à un retour
+    // arrière avant leur rupture.
+    def.figure_k_m2.get(moon).is_some_and(|k| *k != 0.0)
+        || def.delta_j2 != 0.0
+        || def.delta_j4 != 0.0
+}
+
 impl<I: Integrator> NBodyRegion<I> {
     /// Champ du global pour les sous-systèmes : l'anneau du propagateur, ses GM, le Soleil pour le 1PN.
     fn with_tide<T>(&mut self, run: impl FnOnce(&mut Subsystems, &TideField) -> T) -> Option<T> {
@@ -560,6 +577,60 @@ impl<I: Integrator> NBodyRegion<I> {
             }
         }
         Ok(())
+    }
+
+    /// Le corps massif `index` devient un amas : une planète dissoute n'a plus de force propre (figure, 1PN), une lune
+    /// sort de son système dissous.
+    pub(super) fn forget_dissolved(&mut self, index: usize) {
+        let Some(subs) = self.subs.as_mut() else {
+            return;
+        };
+        for d in &mut subs.dissolved {
+            if d.members.first() == Some(&index) {
+                d.members.clear();
+                d.ranks.clear();
+            } else if let Some(k) = d.members.iter().position(|m| *m == index) {
+                d.members.remove(k);
+                d.ranks.remove(k);
+            }
+        }
+        subs.dissolved.retain(|d| d.members.len() >= 2);
+    }
+
+    /// Systèmes vivants qu'une rupture dissout (EVA § 2.4) : [`cluster_dissolves`], ou une lune qui donne deux amas
+    /// (`splits` : l'événement ajoute un corps).
+    pub(super) fn disruption_dissolutions(
+        &self,
+        edits: &[crate::region::MassiveEdit],
+    ) -> Vec<crate::region::SystemDissolution> {
+        use crate::region::{MassiveEdit, SystemDissolution};
+        let Some(subs) = self.subs.as_ref() else {
+            return Vec::new();
+        };
+        let splits = edits.iter().any(|e| matches!(e, MassiveEdit::Add { .. }));
+        let mut out: Vec<SystemDissolution> = Vec::new();
+        for edit in edits {
+            let MassiveEdit::PointMass { local } = edit else {
+                continue;
+            };
+            let Some(Local::Member { system, member }) = self.locals.get(*local) else {
+                continue;
+            };
+            let Some(slot) = subs.slot_of(*system) else {
+                continue;
+            };
+            let rank = subs.live[slot].ranks.get(*member).copied().unwrap_or(0);
+            let dissolves = splits || cluster_dissolves(&subs.context, *system, rank);
+            if dissolves && out.iter().all(|d| d.system != *system) {
+                out.push(SystemDissolution {
+                    system: *system,
+                    motif: pandora_sim::subsystem::BreakMotif::Disrupted,
+                    member_local: (*member > 0).then_some(*local),
+                });
+            }
+        }
+        out.sort_by_key(|d| d.system);
+        out
     }
 
     /// Contact en attente (massif ou interne) : chaque sous-système sans contact interne avance par pas naturels jusqu'à son

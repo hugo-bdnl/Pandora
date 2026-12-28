@@ -33,6 +33,8 @@ pub enum EventError {
     /// touché d'abord, contact hors tolérance, aucun contact, vitesse sous la libération mutuelle). Connu à `apply`
     /// seulement : l'événement est ignoré avec ce motif (ADR-0021 règle 6), pas refusé à la saisie.
     AimFailed(String),
+    /// « Forcer la rupture » et « Détruire » demandent que la région de l'astre soit simulée en N-corps.
+    RequiresNBody(ObjectId),
     Model(ModelError),
 }
 
@@ -58,6 +60,7 @@ impl EventError {
             Self::OutOfBounds { .. } => "event-out-of-bounds",
             Self::AimUnavailable => "event-aim-unavailable",
             Self::AimFailed(_) => "event-aim-failed",
+            Self::RequiresNBody(_) => "event-requires-n-body",
             Self::Model(e) => e.message_key(),
         }
     }
@@ -79,7 +82,9 @@ impl EventError {
             }
             Self::DuplicateId(id) => vec![arg("event", id.0.to_string())],
             Self::DuplicateSeq(seq) => vec![arg("seq", seq.to_string())],
-            Self::NotATestMass(id) => vec![arg("object", id.0.to_string())],
+            Self::NotATestMass(id) | Self::RequiresNBody(id) => {
+                vec![arg("object", id.0.to_string())]
+            }
             Self::OutOfBounds { quantity, value } => {
                 vec![
                     arg("quantity", quantity.clone()),

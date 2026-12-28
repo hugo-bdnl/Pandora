@@ -23,10 +23,15 @@ event-out-of-bounds =
 event-aim-unavailable = Le tir visé n'est pas disponible ici : le bac à sable de simulation manque.
 event-aim-failed = Le tir visé n'aboutit pas : { $reason }
 
+event-requires-n-body = Forcer la rupture et Détruire demandent la simulation N-corps : repassez la région de l'astre { $object } en N-corps.
 event-report-impact = Rapport d'impact
 event-report-spawn = Rapport de création d'un corps
 event-report-system = Rapport de système
-event-report-tidal = Avertissement de rupture par marée
+event-report-tidal = Avertissement de limite de marée
+event-report-disruption = Amas de débris
+event-warning-disruption-dispersal = Amas de débris. Dispersion non calculée.
+event-warning-disruption-two-clusters = Passage rapide : deux amas, l'un lié, l'autre échappé. Vitesses approchées.
+event-warning-disruption-off-model = hors modèle — Le modèle ne prévoit pas cet événement
 event-report-massive = Rapport de modification d'un corps massif
 event-report-set-fidelity = Rapport de changement de fidélité
 

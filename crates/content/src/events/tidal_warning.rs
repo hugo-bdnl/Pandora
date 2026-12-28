@@ -1,5 +1,5 @@
 //! Événement `tidal-warning` (lot P6e2 ; EF-29b ; ADR-0021 règle 8, ADR-0023 points 4 et 6 ; impacts.md § Limite de
-//! Roche et § Règle sans état) : avertissement « rupture par marée non simulée » quand un corps entre sous la limite de
+//! Roche et § Règle sans état) : avertissement « sous la limite de marée d'un corps fluide » (petits corps ; les planètes et les lunes sont rompues, `disruption.rs`) quand un corps entre sous la limite de
 //! Roche fluide d'un autre sans contact prévu. Origine `Simulation` : le monde l'insère quand une région rend une
 //! entrée (jamais saisi par l'utilisateur) ; la charge utile ne porte que les deux identifiants.
 //!
@@ -9,7 +9,7 @@
 //!
 //! `primary` est `P` (le corps massif face à une masse-test, sinon le plus grand GM), `secondary` est `S` (R-1).
 //!
-//! Aucun `Change` (classe `Aucune`) : la rupture n'est pas simulée, aucune trajectoire ne change. Le rapport
+//! Aucun `Change` (classe `Aucune`) : la rupture n'est pas calculée, aucune trajectoire ne change. Le rapport
 //! `event-report-tidal` porte la distance centre à centre à `t_e`, `a_fluide = 2,456 R_S (mu_P / mu_S)^(1/3)` et la
 //! mention `impact-tidal-disruption-not-simulated`. Une paire qui n'a pas de limite à `t_e` (rayon ou masse d'impact
 //! inconnus, `mu_S > 0,1 mu_P`) est une erreur : l'événement est ignoré avec son motif (ADR-0021 règle 6).
@@ -18,12 +18,13 @@
 
 use pandora_events::{EventContext, EventError, EventKind, EventOutcome, EventType, Report};
 use pandora_model::{
-    MessageKey, ModelError, ModelId, Object, ObjectId, PropertyKey, Provenance, Quantity,
+    Category, MessageKey, ModelError, ModelId, Object, ObjectId, PropertyKey, Provenance, Quantity,
     StateVector, Unit, keys,
 };
 use pandora_sim::tidal::{fluid_roche_limit_m, roche_pair_eligible};
 use serde::{Deserialize, Serialize};
 
+use crate::categories::Star;
 use crate::impact::report::{MODEL_ROCHE, impact_mass_m3_per_s2};
 
 /// `EventKind` du type.
@@ -34,6 +35,8 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub const REPORT_TITLE: &str = "event-report-tidal";
 /// Mention du rapport (plan-p6.md § 10 ; la même que celle du rapport d'impact, R-4).
 pub const MENTION: &str = "impact-tidal-disruption-not-simulated";
+/// Mention d'une étoile sous la limite (EVA § 2.1) : jamais le texte des petits corps.
+pub const STAR_MENTION: &str = "impact-tidal-star-mass-loss-not-computed";
 /// Clé de `a_fluide` (plan-p6.md § 10, la même que dans le rapport d'impact).
 pub const LIMIT_KEY: &str = "roche-fluid-limit";
 /// Clé de la distance centre à centre à l'entrée.
@@ -159,7 +162,13 @@ impl EventType for TidalWarning {
                     },
                 ),
             ],
-            warnings: vec![MessageKey::from_static(MENTION)],
+            warnings: vec![MessageKey::from_static(
+                if secondary.category == Star.id() {
+                    STAR_MENTION
+                } else {
+                    MENTION
+                },
+            )],
             system: None,
         };
         Ok(EventOutcome {

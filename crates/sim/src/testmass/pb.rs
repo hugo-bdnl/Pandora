@@ -51,6 +51,8 @@ use super::ring::{PolynomialRing, eval_body_position_q, eval_body_q};
 
 /// Nombre maximal de systèmes (largeur du masque).
 pub const MAX_PB_SYSTEMS: usize = 8;
+/// Plafond de corps massifs du global tant qu'un système est vivant.
+pub const MAX_PB_BODIES: usize = 64;
 
 /// Orbite d'un membre (lune) autour de la planète effective : constantes figées avec `dt_max` (lunes-et-aplatissement.md
 /// § 5.1, D118), pour le plafond de pas intérieur et le limiteur de rencontre des membres.
@@ -177,7 +179,7 @@ impl PbConfig {
     /// # Errors
     /// Trop de systèmes, valeurs invalides, indice de barycentre hors de `bodies`.
     pub fn validate(&self, bodies: usize) -> Result<(), SimError> {
-        if self.systems.len() > MAX_PB_SYSTEMS || bodies > 64 {
+        if self.systems.len() > MAX_PB_SYSTEMS || bodies > MAX_PB_BODIES {
             return Err(SimError::Invalid(
                 "P-B : au plus 8 systèmes et 64 corps massifs".into(),
             ));

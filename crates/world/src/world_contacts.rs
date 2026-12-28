@@ -9,7 +9,7 @@
 //! (`prune_simulation_events`) puis redétecté à la ré-avance. Son `seq` est dans la bande haute (`SIMULATION_SEQ_BASE`) :
 //! à époque égale l'utilisateur passe d'abord.
 
-use pandora_events::{Change, EventEnvelope, EventKey, EventKind, EventOrigin};
+use pandora_events::{Change, EventEnvelope, EventKey, EventKind, EventOrigin, TidalAction};
 use pandora_model::{CategoryId, DynamicsRole, EventId, Fidelity, ObjectId, PropertyKey, keys};
 use pandora_sim::Contact;
 use pandora_sim::testmass::TestMassProps;
@@ -195,12 +195,25 @@ impl World {
         }
         self.log.iter().any(|e| {
             let read = |field: &str| e.payload.get(field).and_then(serde_json::Value::as_u64);
-            e.epoch_tdb_s.to_bits() == epoch_bits
-                && e.origin == EventOrigin::Simulation
-                && e.kind.0 == TIDAL_KIND
-                && read("primary") == Some(entry.primary.0)
-                && read("secondary") == Some(entry.secondary.0)
+            // L'avertissement de cette paire, ou l'événement qui le remplace (il nomme l'astre par `object`).
+            let same = if e.kind.0 == TIDAL_KIND {
+                read("primary") == Some(entry.primary.0)
+                    && read("secondary") == Some(entry.secondary.0)
+            } else {
+                e.kind.0 != DISSOLVE_KIND && read("object") == Some(entry.secondary.0)
+            };
+            e.epoch_tdb_s.to_bits() == epoch_bits && e.origin == EventOrigin::Simulation && same
         })
+    }
+
+    /// Ce que devient l'entrée : sans politique enregistrée, un avertissement.
+    pub(crate) fn tidal_action(&self, entry: &TidalCandidate) -> TidalAction {
+        self.registries
+            .as_ref()
+            .and_then(|r| r.events.tidal_policy())
+            .map_or(TidalAction::Warn, |p| {
+                p.on_entry(&self.store, entry.primary, entry.secondary)
+            })
     }
 
     /// Insère une enveloppe `tidal-warning` par entrée (origine `Simulation`, époque de l'entrée, `seq` de simulation,
@@ -210,26 +223,40 @@ impl World {
     /// # Errors
     /// Refus du journal (identifiant en double : jamais, par construction).
     pub(crate) fn record_tidal(&mut self, entries: &[TidalCandidate]) -> Result<(), WorldError> {
-        let kind = EventKind(TIDAL_KIND.to_owned());
-        let schema_version = self
-            .registries
-            .as_ref()
-            .and_then(|r| r.events.get(&kind))
-            .map_or(TIDAL_SCHEMA_VERSION_FALLBACK, |t| t.schema_version());
+        // Un astre n'est remplacé qu'une fois, même passé sous deux limites au même instant.
+        let mut replaced = std::collections::BTreeSet::new();
         for entry in entries {
+            let (kind, payload) = match self.tidal_action(entry) {
+                TidalAction::Ignore => continue,
+                TidalAction::Warn => (
+                    EventKind(TIDAL_KIND.to_owned()),
+                    serde_json::json!({
+                        "primary": entry.primary.0,
+                        "secondary": entry.secondary.0,
+                    }),
+                ),
+                TidalAction::Replace { kind, payload } => {
+                    if !replaced.insert(entry.secondary) {
+                        continue;
+                    }
+                    (kind, payload)
+                }
+            };
+            let schema_version = self
+                .registries
+                .as_ref()
+                .and_then(|r| r.events.get(&kind))
+                .map_or(TIDAL_SCHEMA_VERSION_FALLBACK, |t| t.schema_version());
             let id = EventId(self.next_event_id);
             let envelope = EventEnvelope {
                 id,
                 seq: SIMULATION_SEQ_BASE.saturating_add(self.next_simulation_seq),
                 // Normalisation de `-0.0` : même clé qu'à la saisie d'un événement de l'utilisateur.
                 epoch_tdb_s: entry.t_tdb_s + 0.0,
-                kind: kind.clone(),
+                kind,
                 schema_version,
                 origin: EventOrigin::Simulation,
-                payload: serde_json::json!({
-                    "primary": entry.primary.0,
-                    "secondary": entry.secondary.0,
-                }),
+                payload,
             };
             self.log = self.log.with(envelope)?;
             // Les compteurs ne reculent jamais (ADR-0021 règle 7).

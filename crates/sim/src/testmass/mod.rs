@@ -34,7 +34,10 @@ pub use dt_max::{
     test_mass_dt_max_s,
 };
 pub use particle::{ParticleState, ShardStats};
-pub use pb::{MemberOrbit, PbConfig, PbSystem, quadrupole_acceleration_delta, quadrupole_moments};
+pub use pb::{
+    MAX_PB_BODIES, MemberOrbit, PbConfig, PbSystem, quadrupole_acceleration_delta,
+    quadrupole_moments,
+};
 pub use propagator::{
     ResidualPoint, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,
 };

@@ -76,13 +76,19 @@ fn warnings(world: &World) -> Vec<(f64, u64, u64)> {
     world
         .event_log()
         .iter()
-        .filter(|e| e.origin == EventOrigin::Simulation && e.kind.0 == "tidal-warning")
-        .map(|e| {
-            (
+        .filter(|e| e.origin == EventOrigin::Simulation)
+        .filter_map(|e| {
+            // Une lune est rompue (`disruption`, EF-65) ; les autres astres sont avertis.
+            let secondary = match e.kind.0.as_str() {
+                "tidal-warning" => "secondary",
+                "disruption" => "object",
+                _ => return None,
+            };
+            Some((
                 e.epoch_tdb_s,
                 e.payload["primary"].as_u64().expect("primaire"),
-                e.payload["secondary"].as_u64().expect("secondaire"),
-            )
+                e.payload[secondary].as_u64().expect("secondaire"),
+            ))
         })
         .collect()
 }

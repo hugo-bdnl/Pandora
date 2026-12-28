@@ -36,6 +36,9 @@ pub enum MassiveEdit {
     SetState { local: usize, state: StateVector },
     /// Retrait du corps, sans redistribution ni recentrage.
     Remove { local: usize },
+    /// Le corps devient un point massif sans aplatissement ni figure (amas de débris, EVA § 2.4). GM, rayon et état ne
+    /// changent que par leurs propres éditions.
+    PointMass { local: usize },
     /// Nouveau corps massif (EF-21), ajouté en FIN d'état massif après les retraits : le primaire ne change jamais.
     /// Aucun refus de recouvrement (le contact est détecté à `t_e` par la production suivante, lot P6c1).
     Add { body: BodyState },
@@ -211,6 +214,8 @@ pub struct RebuildContext {
     /// Corps aplatis du jeu de données (J2 / J4, lot 1b) : la scène à laquelle le champ zonal d'un FICHIER est confronté au chargement
     /// (revue du lot 1g, m1). Vide : aucun contrôle (snapshot en mémoire, tests).
     pub oblate: Arc<Vec<pandora_data::OblateBody>>,
+    /// Amas de débris (`J_n = 0`) : le contrôle zonal d'un fichier n'attend aucun terme d'eux. Vide avec `local_ids` vide.
+    pub debris: std::collections::BTreeSet<pandora_model::ObjectId>,
     /// Identifiant de chaque indice local du snapshot à instancier (même ordre que `NBodySnapshot::locals`) ; vide : aucun contrôle.
     pub local_ids: Vec<pandora_model::ObjectId>,
     /// Constantes des sous-systèmes (lot 1d d'E1.2, ADR-0029) : requises pour instancier un snapshot qui en porte. `None` :
@@ -253,6 +258,11 @@ pub trait RegionPropagator: Send {
     /// avant tout snapshot. Par défaut : 0 (régions sans corps massif dynamique).
     fn massive_body_bound(&self) -> usize {
         0
+    }
+    /// L'astre massif d'indice local `local` peut-il se scinder en deux sans dépasser un plafond de corps massifs ?
+    fn fits_a_fragment(&self, local: usize) -> bool {
+        let _ = local;
+        true
     }
     /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
     /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).

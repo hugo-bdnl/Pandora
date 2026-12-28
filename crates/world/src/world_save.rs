@@ -647,6 +647,16 @@ fn slots_of(
     let ctx = RebuildContext {
         flat_planets: Arc::clone(&flat_planets),
         oblate: Arc::clone(&oblate),
+        debris: h
+            .store
+            .iter()
+            .filter(|o| {
+                o.properties.contains_key(&pandora_model::PropertyKey::new(
+                    pandora_events::DEBRIS_PROPERTY,
+                ))
+            })
+            .map(|o| o.id)
+            .collect(),
         local_ids: Vec::new(),
         shards: build.cfg.threads,
         systems: systems.clone(),

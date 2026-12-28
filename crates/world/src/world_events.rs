@@ -515,6 +515,7 @@ impl World {
                 }
             }
             Processed::Skipped(reason) => {
+                self.discard_record(envelope)?;
                 self.statuses
                     .insert(envelope.id, EventStatus::Skipped(reason.clone()));
                 report.skipped.push((envelope.id, reason));
@@ -554,6 +555,7 @@ impl World {
                     m,
                     pandora_sim::subsystem::BreakMotif::PlanetRemoved
                         | pandora_sim::subsystem::BreakMotif::LastMoonRemoved
+                        | pandora_sim::subsystem::BreakMotif::Disrupted
                 )
             });
         let alive = self.engines.iter().any(|e| {
@@ -612,7 +614,7 @@ impl World {
             }
         }
         // `apply` à blanc : fonction pure des états à `t_e` lus dans les polynômes (ADR-0005).
-        let (outcome, marks) = {
+        let (outcome, marks, recorded) = {
             let states = WorldStates {
                 world: self,
                 t_tdb_s: t_e,
@@ -621,16 +623,83 @@ impl World {
             (
                 event_type.apply(&payload, &ctx),
                 event_type.system_marks(&payload, &ctx),
+                event_type.record(&payload, &ctx),
             )
         };
         let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(e) => return skip(&WorldError::Event(e)),
         };
+        // Pas de place pour un corps de plus : le même événement, sans ce corps.
+        let (outcome, marks, recorded) = if self.adds_beyond_the_cap(&payload, &outcome.changes) {
+            let Some(fewer) = event_type.with_fewer_bodies(&payload) else {
+                return skip(&invalid(
+                    "région N-corps : plafond de corps massifs atteint",
+                ));
+            };
+            let states = WorldStates {
+                world: self,
+                t_tdb_s: t_e,
+            };
+            let ctx = self.event_context(envelope.id, t_e, &states);
+            match event_type.apply(&fewer, &ctx) {
+                Ok(outcome) => (
+                    outcome,
+                    event_type.system_marks(&fewer, &ctx),
+                    event_type.record(&fewer, &ctx),
+                ),
+                Err(e) => return skip(&WorldError::Event(e)),
+            }
+        } else {
+            (outcome, marks, recorded)
+        };
         // Rapport de système (EF-66) : lecture avant, puis après.
         let watch = self.watch_system(&outcome.changes, marks, t_e);
         let processed = self.apply_outcome(envelope, outcome, t_e)?;
+        if let (Processed::Applied(_), Some(payload)) = (&processed, recorded) {
+            // Même clé : la place au journal et le curseur ne changent pas.
+            self.log = self.log.without(envelope.id).with(EventEnvelope {
+                payload,
+                schema_version: event_type.schema_version(),
+                ..envelope.clone()
+            })?;
+        }
         Ok(self.conclude_system(envelope.id, watch, processed))
+    }
+
+    /// Une rupture qui ajoute un corps à une région qui ne peut plus le porter.
+    fn adds_beyond_the_cap(&self, payload: &serde_json::Value, changes: &[Change]) -> bool {
+        let adds = changes
+            .iter()
+            .any(|c| matches!(c, Change::AddObject { .. }));
+        let split = payload
+            .get("object")
+            .and_then(serde_json::Value::as_u64)
+            .filter(|_| {
+                changes
+                    .iter()
+                    .any(|c| matches!(c, Change::SetCategory { .. }))
+            });
+        match split.and_then(|id| self.index.get(&ObjectId(id))) {
+            Some(&(rank, local)) if adds => !self.engines[rank].propagator.fits_a_fragment(local),
+            _ => false,
+        }
+    }
+
+    /// Un événement ignoré ne garde au journal aucune donnée d'une application passée (rejeu, import).
+    fn discard_record(&mut self, envelope: &EventEnvelope) -> Result<(), WorldError> {
+        let payload = self
+            .registries
+            .as_ref()
+            .and_then(|r| r.events.get(&envelope.kind))
+            .and_then(|t| t.discard_record(&envelope.payload));
+        if let Some(payload) = payload {
+            self.log = self.log.without(envelope.id).with(EventEnvelope {
+                payload,
+                ..envelope.clone()
+            })?;
+        }
+        Ok(())
     }
 
     /// Applique le résultat d'`apply`, selon sa nature.
@@ -786,6 +855,11 @@ impl World {
                 self.invalidate_read_plan();
                 // Rayon ou masse d'une masse-test : copie vers la détection de contact (C4 du plan P6).
                 self.sync_contact_props_of(*id)?;
+            }
+            Change::SetCategory { .. } => {
+                return Err(invalid(
+                    "SetCategory : corps massif d'une région N-corps seulement",
+                ));
             }
             Change::AddRegion { .. } => {
                 return Err(invalid(

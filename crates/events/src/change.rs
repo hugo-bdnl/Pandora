@@ -1,7 +1,7 @@
 //! Primitives fermées appliquées par le noyau ; tout type d'événement s'y ramène (ENF-09), lot P5.
 
 use pandora_model::{
-    Fidelity, Object, ObjectId, PropertyKey, Quantity, Region, RegionId, StateVector,
+    CategoryId, Fidelity, Object, ObjectId, PropertyKey, Quantity, Region, RegionId, StateVector,
 };
 
 use crate::report::Report;
@@ -32,6 +32,12 @@ pub enum Change {
     SetState {
         id: ObjectId,
         state: StateVector,
+    },
+    /// L'objet change de catégorie et devient un point massif sans aplatissement (amas de débris, EF-65) : même
+    /// identifiant, mêmes grandeurs (un changement de GM, de rayon ou d'état est écrit à part).
+    SetCategory {
+        id: ObjectId,
+        category: CategoryId,
     },
     SetFidelity {
         region: RegionId,

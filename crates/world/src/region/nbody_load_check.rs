@@ -363,6 +363,7 @@ mod tests {
             test_mass_categories: Vec::new(),
             oblate: Default::default(),
             local_ids: Vec::new(),
+            debris: std::collections::BTreeSet::new(),
             systems: crate::solar_systems::systems_context(&ds).expect("contexte"),
         };
         snapshot.instantiate_region(&ctx).expect("rejeu de la démo");

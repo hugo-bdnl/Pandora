@@ -97,6 +97,7 @@ pub const CATEGORY_MOON: &str = "category-moon";
 pub const CATEGORY_DWARF_PLANET: &str = "category-dwarf-planet";
 pub const CATEGORY_ASTEROID: &str = "category-asteroid";
 pub const CATEGORY_TEST_MASS: &str = "category-test-mass";
+pub const CATEGORY_DEBRIS_CLUSTER: &str = "category-debris-cluster";
 pub const CATEGORY_METEOR: &str = "category-meteor";
 pub const CATEGORY_SMALL_BODY: &str = "category-small-body";
 pub const MODEL_KEPLER_CONIC: &str = "ui-model-kepler-conic";
@@ -254,6 +255,7 @@ pub const MODEL_LEINHARDT_STEWART_2012_REGIME: &str = "ui-model-leinhardt-stewar
 pub const MODEL_ROCHE_FLUID_MURRAY_DERMOTT_1999: &str = "ui-model-roche-fluid-murray-dermott-1999";
 pub const MODEL_IMPACT_PERFECT_MERGE: &str = "ui-model-impact-perfect-merge";
 pub const MODEL_TIDAL_ENTRY_GEOMETRY: &str = "ui-model-tidal-entry-geometry";
+pub const MODEL_DISRUPTION: &str = "ui-model-disruption-mp20";
 
 // Types d'événement (U3b), un libellé par `EventKind` de `content`
 pub const EVENT_KIND_MODIFY_BODY: &str = "ui-event-kind-modify-body";
@@ -269,6 +271,7 @@ pub const EVENT_KIND_SET_FIDELITY: &str = "ui-event-kind-set-fidelity";
 pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
 pub const EVENT_KIND_TIDAL_WARNING: &str = "ui-event-kind-tidal-warning";
 pub const EVENT_KIND_LONG_ADVANCE: &str = "ui-event-kind-long-advance";
+pub const EVENT_KIND_DISRUPTION: &str = "ui-event-kind-disruption";
 
 // Événements : bouton, panneau, date, origine et statut (U3a, U3e)
 // Panneau « Rapports » (lot 5c). Arguments : `type`, `date`, `bodies`, `body`, `count`.
@@ -318,6 +321,8 @@ pub const JOURNAL_RAW_REASON: &str = "ui-journal-raw-reason";
 pub const JOURNAL_OBJECT_PAIR: &str = "ui-journal-object-pair";
 /// Arguments : body, primary, count, date.
 pub const JOURNAL_TIDAL_GROUP: &str = "ui-journal-tidal-group";
+/// Comme `ui-journal-tidal-group` quand le corps sous la limite est une étoile.
+pub const JOURNAL_TIDAL_STAR_GROUP: &str = "ui-journal-tidal-star-group";
 pub const JOURNAL_GROUP_EXPAND: &str = "ui-journal-group-expand";
 pub const JOURNAL_GROUP_COLLAPSE: &str = "ui-journal-group-collapse";
 
@@ -341,6 +346,8 @@ pub const NOTICE_CATALOG_ABSORBED: &str = "ui-notice-catalog-absorbed";
 pub const NOTICE_EVENT_WARNINGS: &str = "ui-notice-event-warnings";
 /// Arguments : body, primary, count, date.
 pub const NOTICE_TIDAL_GROUP: &str = "ui-notice-tidal-group";
+/// Comme `ui-notice-tidal-group` quand le corps sous la limite est une étoile.
+pub const NOTICE_TIDAL_STAR_GROUP: &str = "ui-notice-tidal-star-group";
 
 // Panneau du corps : grandeurs et boutons d'événement (U3f)
 pub const ROW_LUMINOSITY: &str = "ui-row-luminosity";
@@ -550,18 +557,20 @@ pub const JOURNAL_DISSOLVE: &str = "ui-journal-dissolve";
 /// Arguments : planet, moon, motif (déjà traduit).
 pub const JOURNAL_DISSOLVE_MOON: &str = "ui-journal-dissolve-moon";
 /// Motifs de rupture de `dissolve-subsystem` (`BreakMotif::label`) ; chacun a la clé `ui-dissolve-motif-<valeur>`.
-pub const DISSOLVE_MOTIF_VALUES: [&str; 5] = [
+pub const DISSOLVE_MOTIF_VALUES: [&str; 6] = [
     "unbound",
     "hill-exit",
     "intrusion",
     "planet-removed",
     "last-moon-removed",
+    "disrupted",
 ];
 pub const DISSOLVE_MOTIF_UNBOUND: &str = "ui-dissolve-motif-unbound";
 pub const DISSOLVE_MOTIF_HILL_EXIT: &str = "ui-dissolve-motif-hill-exit";
 pub const DISSOLVE_MOTIF_INTRUSION: &str = "ui-dissolve-motif-intrusion";
 pub const DISSOLVE_MOTIF_PLANET_REMOVED: &str = "ui-dissolve-motif-planet-removed";
 pub const DISSOLVE_MOTIF_LAST_MOON_REMOVED: &str = "ui-dissolve-motif-last-moon-removed";
+pub const DISSOLVE_MOTIF_DISRUPTED: &str = "ui-dissolve-motif-disrupted";
 
 pub const ALL: &[&str] = &[
     LANG_LABEL,
@@ -625,6 +634,7 @@ pub const ALL: &[&str] = &[
     CATEGORY_DWARF_PLANET,
     CATEGORY_ASTEROID,
     CATEGORY_TEST_MASS,
+    CATEGORY_DEBRIS_CLUSTER,
     CATEGORY_METEOR,
     CATEGORY_SMALL_BODY,
     MODEL_KEPLER_CONIC,
@@ -743,6 +753,7 @@ pub const ALL: &[&str] = &[
     MODEL_ROCHE_FLUID_MURRAY_DERMOTT_1999,
     MODEL_IMPACT_PERFECT_MERGE,
     MODEL_TIDAL_ENTRY_GEOMETRY,
+    MODEL_DISRUPTION,
     EVENT_KIND_MODIFY_BODY,
     EVENT_KIND_SPAWN_BODY,
     EVENT_KIND_CREATE_BODY,
@@ -756,6 +767,7 @@ pub const ALL: &[&str] = &[
     EVENT_KIND_IMPACT,
     EVENT_KIND_TIDAL_WARNING,
     EVENT_KIND_LONG_ADVANCE,
+    EVENT_KIND_DISRUPTION,
     EVENTS_BUTTON,
     REPORTS_BUTTON,
     REPORTS_BUTTON_HINT,
@@ -795,6 +807,7 @@ pub const ALL: &[&str] = &[
     JOURNAL_RAW_REASON,
     JOURNAL_OBJECT_PAIR,
     JOURNAL_TIDAL_GROUP,
+    JOURNAL_TIDAL_STAR_GROUP,
     JOURNAL_GROUP_EXPAND,
     JOURNAL_GROUP_COLLAPSE,
     REPORT_CLOSE,
@@ -810,6 +823,7 @@ pub const ALL: &[&str] = &[
     NOTICE_CATALOG_ABSORBED,
     NOTICE_EVENT_WARNINGS,
     NOTICE_TIDAL_GROUP,
+    NOTICE_TIDAL_STAR_GROUP,
     ROW_LUMINOSITY,
     ROW_TEMPERATURE,
     INSPECTOR_MODIFY,
@@ -955,6 +969,7 @@ pub const ALL: &[&str] = &[
     DISSOLVE_MOTIF_INTRUSION,
     DISSOLVE_MOTIF_PLANET_REMOVED,
     DISSOLVE_MOTIF_LAST_MOON_REMOVED,
+    DISSOLVE_MOTIF_DISRUPTED,
 ];
 
 #[cfg(test)]

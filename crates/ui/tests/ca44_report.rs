@@ -173,8 +173,8 @@ fn ef29b_roche_mention_inside_the_impact_report() {
         events::REPORT_IMPACT,
     );
     for (lang, text) in [
-        (Lang::En, "tidal disruption not simulated"),
-        (Lang::Fr, "rupture par marée non simulée"),
+        (Lang::En, "tidal limit of a fluid body"),
+        (Lang::Fr, "limite de marée d'un corps fluide"),
     ] {
         let m = modelled(&r, &scene, &catalog(lang));
         assert!(

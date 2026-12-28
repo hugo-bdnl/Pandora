@@ -23,10 +23,15 @@ event-out-of-bounds =
 event-aim-unavailable = Aimed shots are not available here: the simulation sandbox is missing.
 event-aim-failed = The aimed shot does not reach its target: { $reason }
 
+event-requires-n-body = Force disruption and Destroy need the N-body simulation: set the region of body { $object } back to N-body.
 event-report-impact = Impact report
 event-report-spawn = Body creation report
 event-report-system = System report
-event-report-tidal = Tidal disruption warning
+event-report-tidal = Tidal limit warning
+event-report-disruption = Debris cluster
+event-warning-disruption-dispersal = Debris cluster. Dispersal not computed.
+event-warning-disruption-two-clusters = Fast flyby: two clusters, one bound, one escaped. Approximate speeds.
+event-warning-disruption-off-model = off-model — The model does not predict this event
 event-report-massive = Massive body change report
 event-report-set-fidelity = Fidelity change report
 

@@ -250,17 +250,22 @@ $$a_{\text{fluide}} \approx 2{,}456\, R_P \left(\frac{\rho_P}{\rho_S}\right)^{1/
 
 `P` = primaire (plus massif), `S` = secondaire, densités moyennes.
 
-- **Règle d'avertissement R1** : pour toute paire avec `m_S ≤ 0,1 m_P` (la formule suppose `m_S ≪ m_P`), avertissement
-  « rupture par marée non simulée » quand la distance centre à centre devient inférieure à `a_fluide` (limite la plus
-  large, adaptée aux agrégats et aux corps peu cohésifs ; Hesselbrock & Minton : la limite rigide est une borne
-  inférieure pour un satellite sans cohésion). Un avertissement par entrée dans la zone ; réarmé à la sortie.
+- **Qui** (E2.2a, [evenements-astres.md § 2.1](evenements-astres.md#21-qui-quand), qui fait foi) : sous `a_fluide`, sans contact prévu,
+  les **planètes, les lunes et Pluton sont rompus** ([§ 2](evenements-astres.md#2-rupture-par-marée)) ; les astéroïdes (Cérès, Pallas et Vesta compris),
+  les comètes, les météores et les visiteurs sont **seulement avertis** ; les étoiles sont averties avec leur propre texte ; les restes, ni rompus ni avertis. Un amas de débris n'est
+  ni rompu de nouveau ni averti.
+- **Règle d'avertissement R1** (petits corps) : pour toute paire avec `m_S ≤ 0,1 m_P` (la formule suppose `m_S ≪ m_P`), avertissement
+  « sous la limite de marée d'un corps fluide ; sa cohésion est inconnue, la rupture n'est pas calculée » quand la distance centre à centre
+  devient inférieure à `a_fluide` (limite la plus large, adaptée aux agrégats et aux corps peu cohésifs ; Hesselbrock & Minton : la limite
+  rigide est une borne inférieure pour un satellite sans cohésion). Un avertissement par entrée dans la zone ; réarmé à la sortie.
 - Valeurs réelles (dérivées des densités de [constantes.md](constantes.md)) : Lune autour de la Terre, `a_fluide ≈ 18 500 km`
   (Lune à ~384 000 km : pas d'avertissement) ; Terre autour du Soleil, `a_fluide ≈ 1,08 × 10⁶ km`.
 - **Problème signalé (P6)** : comme `2,456 (ρ_P/ρ_S)^{1/3} > 1 + R_S/R_P` dans presque tous les cas, tout impacteur
   franchit la limite de Roche de sa cible juste avant le contact : l'avertissement précéderait chaque impact.
   Recommandation : intégrer cet avertissement au rapport d'impact quand le contact suit dans la même rencontre.
-- Domaine : les petits corps cohésifs (roche monolithique) résistent aux marées bien en deçà de `a_fluide` ; un filtrage
-  par taille (Holsapple & Michel 2006, Icarus 183:331, **NON VÉRIFIÉ**) est possible mais non retenu en R1.
+- Domaine : les petits corps cohésifs (roche monolithique) résistent aux marées bien en deçà de `a_fluide` : leur cohésion est inconnue,
+  aucune rupture n'est calculée pour eux (EVA § 2.1). Un filtrage par taille (Holsapple & Michel 2006, Icarus 183:331, **NON VÉRIFIÉ**) est
+  possible mais non retenu.
 
 ### Règle sans état (lot P6, question A2, 2026-11-11) : **confirmé avec modification**
 
@@ -281,7 +286,7 @@ $$a_{\text{fluide}} = 2{,}456\, R_P \left(\frac{\rho_P}{\rho_S}\right)^{1/3} = 2
 | R-1 Paire éligible | Rayons > 0 et GM > 0 des deux corps. Masse-test : `μ_S` = masse d'impact ([A5](#masse-dimpact-dune-masse-test-a5--confirmé-avec-modification)) ; sans rayon ou sans masse connue, **aucune limite**. `P` = le corps massif face à une masse-test (une masse-test est toujours `S`) ; entre deux corps massifs, `P` = le μ le plus grand. Éligible si `μ_S ≤ 0,1 μ_P` (R1 ci-dessus). Une masse-test plus lourde que `0,1 μ_P` n'a pas de limite : sa gravité n'est pas simulée et la formule suppose `m_S ≪ m_P` |
 | R-2 Entrée | (a) passage de `d > a_fluide` à `d ≤ a_fluide` dans un pas ou sous-pas **avant** ; (b) **extension** : à `t_e` d'un événement qui crée `P` ou `S`, change l'état, le GM ou le rayon de `P` ou de `S`, si la paire est sous `a_fluide` recalculée avec les nouvelles valeurs. La reconstruction des masses-tests après un événement massif (`rebuild_for_field`) n'est pas une entrée, sauf pour les paires où le corps modifié est `P` (cas (b)) |
 | R-3 Contact prévu | Contact prévu **si et seulement si** `r·v < 0` (approche) **et** `q ≤ R_P + R_S`, avec `r`, `v` l'état relatif de `S` par rapport à `P` et `q` le périastre osculateur à deux corps sous **`μ_rel = μ_P + μ_S,dyn`** : `μ_S,dyn = μ_S` si `S` est massif, **0 si `S` est une masse-test** (elle ne tire pas sur `P` dans la simulation) |
-| R-4 Sortie | Contact prévu : aucun avertissement ; le rapport d'impact porte `impact-tidal-disruption-not-simulated` (si `roche_applies` et `a_fluide > R_t + R_p`). Sinon : un avertissement `tidal-warning`. Réarmement quand `d > a_fluide` |
+| R-4 Sortie | Contact prévu : aucun avertissement ni rupture (l'impact l'emporte) ; le rapport d'impact porte la mention de marée `impact-tidal-disruption-not-simulated` (si `roche_applies` et `a_fluide > R_t + R_p`). Sinon : une rupture, un avertissement `tidal-warning` ou rien, selon la catégorie de `S` (« Qui » ci-dessus). Réarmement quand `d > a_fluide` |
 
 Raison de R-3 « approche » : un objet créé ou déplacé dans la zone en s'éloignant de `P`, avec un périastre
 osculateur passé sous la surface, ne touchera pas `P` sur cette branche. Sans cette condition, il ne recevrait aucun
@@ -322,9 +327,9 @@ prédiction n'est limitée que par les planètes. Une paire avec `|q − (R_P + 
 classée : avertissement suivi d'un impact (les deux sont émis), ou impact prévu qui n'a pas lieu (aucun avertissement
 pour ce survol). Ce cas est accepté en R1.
 
-**Ce que la règle ignore** : la rupture elle-même (aucun fragment), la cohésion (avertissement aussi pour un monolithe
-de 1 m en orbite basse, sous 19 166 km), la rotation et la forme des corps, l'écart à `m_S ≪ m_P` jusqu'à
-`μ_S = 0,1 μ_P`.
+**Ce que la règle ignore** : pour les petits corps, la rupture elle-même (aucun fragment) et la cohésion (avertissement aussi pour un monolithe
+de 1 m en orbite basse, sous 19 166 km) ; pour tous, la rotation et la forme des corps, et l'écart à `m_S ≪ m_P` jusqu'à `μ_S = 0,1 μ_P`.
+La rupture des planètes, des lunes et de Pluton est décrite par [evenements-astres.md § 2](evenements-astres.md#2-rupture-par-marée).
 
 ## Cas de référence chiffrés
 

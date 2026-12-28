@@ -6,7 +6,7 @@
 //! | Test | Contrôle |
 //! |---|---|
 //! | `a_test_mass_pushed_inside_the_roche_limit_of_io_is_warned` | (a) masse-test sous `a_fluide` d'Io : un avertissement, `|d - a_fluide| <= TOL_37` |
-//! | `titan_entering_the_roche_limit_of_saturn_is_warned_before_any_contact` | (b) lune sous `a_fluide` de sa planète, sans contact prévu (R-3) : un avertissement |
+//! | `titan_entering_the_roche_limit_of_saturn_is_warned_before_any_contact` | (b) lune sous `a_fluide` de sa planète, sans contact prévu (R-3) : une rupture |
 //! | `a_radial_fall_of_titan_has_no_warning` | R-3 : contact prévu, aucun avertissement |
 //! | `member_roche_warnings_are_deterministic_and_replay` | 1, 2 et 6 fils, retours arrière, rechargement, annulation |
 
@@ -31,6 +31,8 @@ const METEOR: ObjectId = ObjectId(pandora_data::FIRST_RUNTIME_OBJECT_ID);
 /// `TOL-37` (tolerances.md) : sortie dense d'une masse-test, 1 m.
 const TOL_37_M: f64 = 1.0;
 const TIDAL: &str = "tidal-warning";
+/// Titan, une lune, est rompue à la limite (EF-65) ; les autres astres sont avertis.
+const DISRUPTION: &str = "disruption";
 /// Météore : masse, rayon (impacts.md, masse d'impact `G m`).
 const METEOR_MASS_KG: f64 = 1.0e6;
 const METEOR_RADIUS_M: f64 = 10.0;
@@ -187,8 +189,11 @@ fn alpha_for_periapsis(q_m: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
+/// Entrées de marée de la simulation : avertissements et ruptures.
 fn warnings_of(world: &World) -> Vec<(f64, serde_json::Value)> {
-    events(world, TIDAL)
+    let mut all = events(world, TIDAL);
+    all.extend(events(world, DISRUPTION));
+    all
 }
 
 #[test]
@@ -243,18 +248,19 @@ fn titan_entering_the_roche_limit_of_saturn_is_warned_before_any_contact() {
     world.advance_to(t(11.0)).expect("avance");
     assert_eq!(world.event_status(event), Some(EventStatus::Applied));
     assert!(events(&world, "impact").is_empty(), "Titan frôle Saturne");
-    let warnings = warnings_of(&world);
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    let (t_w, payload) = &warnings[0];
+    assert!(events(&world, TIDAL).is_empty());
+    let broken = events(&world, DISRUPTION);
+    assert_eq!(broken.len(), 1, "{broken:?}");
+    let (t_w, payload) = &broken[0];
     assert_eq!(payload["primary"], json!(SATURN.0));
-    assert_eq!(payload["secondary"], json!(TITAN.0));
-    let d = norm(sub(
-        world.local_state_of(TITAN, *t_w).expect("Titan").position_m,
-        world
-            .local_state_of(SATURN, *t_w)
-            .expect("Saturne")
-            .position_m,
-    ));
+    assert_eq!(payload["object"], json!(TITAN.0));
+    // Distance juste avant la rupture, lue dans les données enregistrées.
+    let d = norm(
+        serde_json::from_value::<[f64; 3]>(
+            payload["record"]["primary"]["relative_position_m"].clone(),
+        )
+        .expect("position relative"),
+    );
     println!(
         "Roche de Saturne : t_w - t_e = {:.1} s, d - a_fluide = {:.4} m (a_fluide = {a_fluid:.1} m)",
         t_w - t(5.0),

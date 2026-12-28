@@ -139,7 +139,7 @@ fn u3_every_event_kind_has_a_label() {
             }
         }
     }
-    assert_eq!(kinds.len(), 9, "{kinds:?}");
+    assert_eq!(kinds.len(), 10, "{kinds:?}");
     for kind in &kinds {
         assert!(
             registered(&format!("ui-event-kind-{kind}")),
@@ -152,10 +152,10 @@ fn u3_every_event_kind_has_a_label() {
 fn u3_core_key_modules_have_the_documented_size() {
     assert_eq!(
         keys::events::ALL.len(),
-        23,
-        "10 erreurs, 6 titres, 7 avertissements"
+        28,
+        "11 erreurs, 7 titres, 10 avertissements"
     );
-    assert_eq!(keys::impact::ALL.len(), 43, "19 grandeurs, 24 mentions");
+    assert_eq!(keys::impact::ALL.len(), 44, "19 grandeurs, 25 mentions");
     assert!(keys::events::ALL.iter().all(|k| k.starts_with("event-")));
     assert!(keys::impact::ALL.iter().all(|k| looks_like_key(k)));
 }
@@ -225,8 +225,11 @@ fn ef29_debris_labels_say_estimate() {
 #[test]
 fn ef29b_tidal_mention_in_both_languages() {
     let key = "impact-tidal-disruption-not-simulated";
-    assert!(fr().tr(key, &[]).contains("rupture par marée non simulée"));
-    assert!(en().tr(key, &[]).contains("tidal disruption not simulated"));
+    assert!(
+        fr().tr(key, &[])
+            .contains("limite de marée d'un corps fluide")
+    );
+    assert!(en().tr(key, &[]).contains("tidal limit of a fluid body"));
 }
 
 /// Valeur d'une constante `pub const NAME: f64 = <x>;` lue dans le source de `content` : les bornes du texte ne sont
@@ -302,6 +305,7 @@ fn u3_keys_with_arguments_render_them() {
             &[("quantity", "other"), ("value", "2e40")],
         ),
         ("event-aim-failed", &[("reason", "raison-5")]),
+        ("event-requires-n-body", &[("object", "44")]),
         ("ui-event-date-past", &[]),
         (
             "ui-notice-tidal-group",

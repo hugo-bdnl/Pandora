@@ -47,6 +47,8 @@ pub const IMPACT_GRAZING_UNRELIABLE: &str = "impact-grazing-unreliable";
 pub const IMPACT_OUT_OF_LS_CALIBRATION: &str = "impact-out-of-ls-calibration";
 pub const IMPACT_ESTIMATE: &str = "impact-estimate";
 pub const IMPACT_TIDAL_DISRUPTION_NOT_SIMULATED: &str = "impact-tidal-disruption-not-simulated";
+pub const IMPACT_TIDAL_STAR_MASS_LOSS_NOT_COMPUTED: &str =
+    "impact-tidal-star-mass-loss-not-computed";
 pub const IMPACT_MASS_UNKNOWN: &str = "impact-mass-unknown";
 pub const IMPACT_SURVIVOR_LIGHTER: &str = "impact-survivor-lighter";
 pub const SPAWN_AIM_MASSIVE_PROJECTILE_APPROXIMATE: &str =
@@ -93,6 +95,7 @@ pub const ALL: &[&str] = &[
     IMPACT_OUT_OF_LS_CALIBRATION,
     IMPACT_ESTIMATE,
     IMPACT_TIDAL_DISRUPTION_NOT_SIMULATED,
+    IMPACT_TIDAL_STAR_MASS_LOSS_NOT_COMPUTED,
     IMPACT_MASS_UNKNOWN,
     IMPACT_SURVIVOR_LIGHTER,
     SPAWN_AIM_MASSIVE_PROJECTILE_APPROXIMATE,
@@ -104,7 +107,7 @@ mod tests {
 
     #[test]
     fn keys_are_unique_and_sized() {
-        assert_eq!(ALL.len(), 43, "19 grandeurs, 24 mentions");
+        assert_eq!(ALL.len(), 44, "19 grandeurs, 25 mentions");
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

@@ -21,12 +21,18 @@ pub const OUT_OF_BOUNDS: &str = "event-out-of-bounds";
 pub const AIM_UNAVAILABLE: &str = "event-aim-unavailable";
 /// Arguments : reason (texte français du noyau, affiché tel quel).
 pub const AIM_FAILED: &str = "event-aim-failed";
+/// Arguments : object.
+pub const REQUIRES_N_BODY: &str = "event-requires-n-body";
 pub const REPORT_IMPACT: &str = "event-report-impact";
 pub const REPORT_SPAWN: &str = "event-report-spawn";
 pub const REPORT_SYSTEM: &str = "event-report-system";
 pub const REPORT_TIDAL: &str = "event-report-tidal";
 pub const REPORT_MASSIVE: &str = "event-report-massive";
 pub const REPORT_SET_FIDELITY: &str = "event-report-set-fidelity";
+pub const REPORT_DISRUPTION: &str = "event-report-disruption";
+pub const WARNING_DISRUPTION_DISPERSAL: &str = "event-warning-disruption-dispersal";
+pub const WARNING_DISRUPTION_TWO_CLUSTERS: &str = "event-warning-disruption-two-clusters";
+pub const WARNING_DISRUPTION_OFF_MODEL: &str = "event-warning-disruption-off-model";
 pub const WARNING_STAR_MASS_RANGE: &str = "event-warning-star-mass-range";
 pub const WARNING_NONSTELLAR_GIANT: &str = "event-warning-nonstellar-giant";
 pub const WARNING_RADIUS_BELOW_SCHWARZSCHILD: &str = "event-warning-radius-below-schwarzschild";
@@ -46,12 +52,17 @@ pub const ALL: &[&str] = &[
     OUT_OF_BOUNDS,
     AIM_UNAVAILABLE,
     AIM_FAILED,
+    REQUIRES_N_BODY,
     REPORT_IMPACT,
     REPORT_SPAWN,
     REPORT_SYSTEM,
     REPORT_TIDAL,
     REPORT_MASSIVE,
     REPORT_SET_FIDELITY,
+    REPORT_DISRUPTION,
+    WARNING_DISRUPTION_DISPERSAL,
+    WARNING_DISRUPTION_TWO_CLUSTERS,
+    WARNING_DISRUPTION_OFF_MODEL,
     WARNING_STAR_MASS_RANGE,
     WARNING_NONSTELLAR_GIANT,
     WARNING_RADIUS_BELOW_SCHWARZSCHILD,
@@ -68,7 +79,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("event-")));
-        assert_eq!(ALL.len(), 23);
+        assert_eq!(ALL.len(), 28);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

@@ -10,6 +10,7 @@ pub mod registry;
 pub mod report;
 pub mod scheduler;
 pub mod system;
+pub mod tidal;
 
 pub use aim::AimQuery;
 pub use change::{Change, EventOutcome, MAX_CREATED_REGIONS};
@@ -25,3 +26,4 @@ pub use system::{
     SystemComparison, SystemMarks, SystemReport, SystemReporter, SystemSnapshot, Temperature,
     Verdict, VerdictNote,
 };
+pub use tidal::{DEBRIS_PROPERTY, OFF_MODEL_PROPERTY, TidalAction, TidalPolicy};

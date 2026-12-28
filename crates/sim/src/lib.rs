@@ -12,6 +12,7 @@ pub mod collision;
 pub mod compensated_sum;
 pub mod constants;
 pub mod det_math;
+pub mod disruption;
 pub mod earth_precession;
 pub mod ellipsoid;
 pub mod forces;

@@ -22,10 +22,12 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use pandora_events::{Change, EventEnvelope, EventOutcome, Report};
+use pandora_events::{
+    Change, DEBRIS_PROPERTY, EventEnvelope, EventOutcome, OFF_MODEL_PROPERTY, Report,
+};
 use pandora_model::{
-    DynamicsRole, EmissionModel, Fidelity, MessageKey, Object, ObjectId, Original, PropertyKey,
-    Provenance, StateVector, keys,
+    CategoryId, DynamicsRole, EmissionModel, Fidelity, MessageKey, Object, ObjectId, Original,
+    PropertyKey, Provenance, StateVector, keys,
 };
 use pandora_sim::BodyState;
 use pandora_sim::codec::MAX_MASSIVE_BODIES;
@@ -157,6 +159,8 @@ struct MassivePlan {
     /// Cibles des `SetState` massifs, dans l'ordre des `edits`.
     state_targets: Vec<ObjectId>,
     removed: Vec<ObjectId>,
+    /// Corps massifs qui deviennent des amas, avec leur catégorie.
+    categories: Vec<(ObjectId, CategoryId)>,
     /// Grandeurs massives à écrire au magasin.
     properties: Vec<(ObjectId, Change)>,
     /// Changements de masses-tests (ou d'autres régions), appliqués après la coupe dans l'ordre de l'événement.
@@ -204,6 +208,7 @@ fn plan_massive_property(
                 return Err(out_of_bounds(&key.0));
             }
         }
+        DEBRIS_PROPERTY | OFF_MODEL_PROPERTY => {}
         // E2.1 : grandeurs d'un astre créé, sans effet dynamique ; leurs bornes sont celles de la catégorie.
         keys::BOND_ALBEDO
         | keys::ICE_FRACTION
@@ -262,6 +267,7 @@ impl World {
             edits: Vec::new(),
             state_targets: Vec::new(),
             removed: Vec::new(),
+            categories: Vec::new(),
             properties: Vec::new(),
             others: Vec::new(),
             added: Vec::new(),
@@ -306,6 +312,16 @@ impl World {
                         _ => plan.others.push(change.clone()),
                     }
                 }
+                Change::SetCategory { id, category } => match self.massive_target(*id) {
+                    Some((rank, local)) => {
+                        if !bind(&mut plan, rank) {
+                            return Ok(None);
+                        }
+                        plan.edits.push(MassiveEdit::PointMass { local });
+                        plan.categories.push((*id, category.clone()));
+                    }
+                    None => return Ok(None),
+                },
                 Change::RemoveObject { id } => match self.massive_target(*id) {
                     Some((rank, local)) => {
                         if !bind(&mut plan, rank) {
@@ -478,6 +494,17 @@ impl World {
             };
             let provenance = Provenance::modified(envelope.id, replaced, None);
             store = store.with_state_provenance(*id, provenance)?;
+        }
+        // Avant les grandeurs : la nouvelle catégorie les valide.
+        for (id, category) in &plan.categories {
+            let mut object = store
+                .get(*id)
+                .ok_or(WorldError::Model(pandora_model::ModelError::UnknownObject(
+                    *id,
+                )))?
+                .clone();
+            object.category = category.clone();
+            store = store.without(*id)?.with_object(object, &self.categories)?;
         }
         for (id, change) in &plan.properties {
             if let Change::SetProperty { key, quantity, .. } = change {

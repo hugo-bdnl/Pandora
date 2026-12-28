@@ -234,15 +234,37 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             }
             _ => base,
         };
+        // Un amas n'a plus de terme zonal (EVA § 2.4). Il peut rester dans la liste des membres d'un système dissous après
+        // sa rupture (`ΔJ_n` nuls) : les listes se comparent sans les amas.
+        let mut debris = std::collections::BTreeSet::new();
+        for (local, id) in self.locals.iter().zip(&ctx.local_ids) {
+            if let Local::Massive(k) = local
+                && ctx.debris.contains(id)
+            {
+                debris.insert(*k);
+            }
+        }
+        let expected = expected.map(|field| {
+            debris.iter().fold((*field).clone(), |f, &k| {
+                if f.bodies().iter().any(|b| b.index() == k) {
+                    f.without_oblateness(k)
+                } else {
+                    f
+                }
+            })
+        });
         let empty = pandora_sim::ZonalField::default();
         let (got, want) = (
             self.zonal.as_deref().unwrap_or(&empty),
-            expected.as_deref().unwrap_or(&empty),
+            expected.as_ref().unwrap_or(&empty),
         );
         let same_scene = got.bodies().len() == want.bodies().len()
             && got.bodies().iter().zip(want.bodies()).all(|(a, b)| {
                 a.index() == b.index()
-                    && a.members() == b.members()
+                    && a.members()
+                        .iter()
+                        .filter(|m| !debris.contains(m))
+                        .eq(b.members().iter().filter(|m| !debris.contains(m)))
                     && a.r_ref_m().to_bits() == b.r_ref_m().to_bits()
                     && a.construction_mu_alone_m3_per_s2().to_bits()
                         == b.construction_mu_alone_m3_per_s2().to_bits()

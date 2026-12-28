@@ -19,6 +19,7 @@ use std::collections::BTreeSet;
 
 use pandora_model::StateVector;
 use pandora_sim::codec::MAX_MASSIVE_BODIES;
+use pandora_sim::testmass::MAX_PB_BODIES;
 use pandora_sim::{BodyState, ForceModel, Integrator, State, test_mass_dt_max_s};
 
 use super::member_edit::{MemberChange, MemberEdit};
@@ -43,6 +44,9 @@ struct Plan {
     /// Éditions des membres de systèmes vivants (GM, rayon, état), dans l'ordre des changements.
     members: Vec<MemberEdit>,
     remove_massive: BTreeSet<usize>,
+    /// Corps massifs qui deviennent des points massifs. Un membre d'un système vivant resté tel n'a rien à changer
+    /// (sans figure propre : sinon son système est dissous avant, `disruption_dissolutions`).
+    point_mass: BTreeSet<usize>,
     remove_locals: BTreeSet<usize>,
     /// Corps ajoutés, dans l'ordre des changements (lot P6c1).
     add: Vec<BodyState>,
@@ -57,6 +61,27 @@ impl<I: Integrator> NBodyRegion<I> {
             .iter()
             .filter(|l| matches!(l, Local::Massive(_) | Local::Member { .. }))
             .count()
+    }
+
+    /// Un second amas de l'astre `local` tient-il ? Le plafond de la partie (`MAX_MASSIVE_BODIES`), et celui de la règle
+    /// P-B tant qu'un système reste vivant une fois celui de l'astre dissous (deux amas le dissolvent).
+    pub(super) fn room_for_a_fragment(&self, local: usize) -> bool {
+        if self.massive_bound() >= MAX_MASSIVE_BODIES {
+            return false;
+        }
+        let Some(subs) = self.subs.as_ref() else {
+            return true;
+        };
+        let own = match self.locals.get(local) {
+            Some(Local::Member { system, .. }) => subs.slot_of(*system),
+            _ => None,
+        };
+        if subs.live.len() == usize::from(own.is_some()) {
+            return true;
+        }
+        // Une dissolution remplace le barycentre par les membres.
+        let unfolded = own.map_or(0, |slot| subs.live[slot].ranks.len().saturating_sub(1));
+        self.propagator.config().gm_m3_per_s2.len() + unfolded < MAX_PB_BODIES
     }
 
     /// Étape 0 : résout les indices locaux et refuse ce qui ne peut pas s'appliquer. Ne touche à rien.
@@ -137,6 +162,11 @@ impl<I: Integrator> NBodyRegion<I> {
                         }),
                     }
                     plan.remove_locals.insert(*local);
+                }
+                MassiveEdit::PointMass { local } => {
+                    if let Target::Massive(i) = target(*local)? {
+                        plan.point_mass.insert(i);
+                    }
                 }
                 MassiveEdit::Add { body } => {
                     check_finite_state(&StateVector {
@@ -277,6 +307,9 @@ impl<I: Integrator> NBodyRegion<I> {
                 Target::Member { .. } => None,
             }))
             .collect();
+        for &i in &plan.point_mass {
+            self.forget_dissolved(i - plan.remove_massive.range(..i).count());
+        }
         let primary_new = match primary_old {
             Some(p) if !primary_removed => Some(p - plan.remove_massive.range(..p).count()),
             _ => None,
@@ -293,10 +326,13 @@ impl<I: Integrator> NBodyRegion<I> {
         };
         // Corps aplatis (J2 / J4, lot 1b) : les retraits décalent les indices massifs ; J2, J4 et R_ref restent ceux de la
         // source (« non recalculé », CA-111), le pôle est cinématique.
-        let zonal = self
-            .massive
-            .zonal()
-            .map(|z| std::sync::Arc::new(z.after_removal(&plan.remove_massive)));
+        let zonal = self.massive.zonal().map(|z| {
+            let mut field = z.after_removal(&plan.remove_massive);
+            for &i in &plan.point_mass {
+                field = field.without_oblateness(i - plan.remove_massive.range(..i).count());
+            }
+            std::sync::Arc::new(field)
+        });
         // Étape 4.
         let after = State {
             t_tdb_s: t_e_tdb_s,

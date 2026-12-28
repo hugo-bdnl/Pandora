@@ -441,11 +441,14 @@ fn h4_the_earth_gm_times_9000_puts_the_moon_below_the_limit_at_t_e() {
     let modify = w.submit(kind("modify-body"), t_e, payload).unwrap();
     let reports = w.advance_to(t_e + 600.0).unwrap();
     assert_eq!(w.event_status(modify), Some(EventStatus::Applied));
-    let warnings = of_kind(&w, TIDAL);
-    assert_eq!(warnings.len(), 1, "{:?}", simulation_events(&w));
-    assert_eq!(warnings[0].epoch_tdb_s.to_bits(), t_e.to_bits());
-    check_warning(&w, &warnings[0], EARTH, MOON);
-    let report = report_of(&reports, warnings[0].id);
+    // EF-65 : une lune n'est plus seulement avertie, elle est rompue (EVA § 2.1).
+    assert!(of_kind(&w, TIDAL).is_empty());
+    let broken = of_kind(&w, "disruption");
+    assert_eq!(broken.len(), 1, "{:?}", simulation_events(&w));
+    assert_eq!(broken[0].epoch_tdb_s.to_bits(), t_e.to_bits());
+    assert_eq!(broken[0].payload["object"], json!(MOON));
+    assert_eq!(broken[0].payload["primary"], json!(EARTH));
+    let report = report_of(&reports, broken[0].id);
     assert_eq!(item(report, "roche-fluid-limit").to_bits(), limit.to_bits());
     // `r` a été lu sur la sortie dense avant l'événement ; le rapport lit l'état exact d'après la coupe à `t_e`.
     // `TOL-54` (tolerances.md) borne cet écart coupe / sortie dense à 1 m.
@@ -453,7 +456,7 @@ fn h4_the_earth_gm_times_9000_puts_the_moon_below_the_limit_at_t_e() {
     println!("h4 : |d_coupe - d_dense| = {gap_m:.3e} m (TOL-54 : 1 m)");
     assert!(gap_m <= 1.0, "{gap_m}");
     let user = EventKey::from(w.event_log().get(modify).unwrap());
-    assert!(user < EventKey::from(&warnings[0]));
+    assert!(user < EventKey::from(&broken[0]));
 }
 
 /// Époque de h4, s : la Lune de la scène s'éloigne alors de la Terre (vérifié par le test lui-même).

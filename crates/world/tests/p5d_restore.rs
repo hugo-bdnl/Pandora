@@ -162,6 +162,7 @@ fn context(shards: usize) -> RebuildContext {
         test_mass_categories: vec![CategoryId::new("speck")],
         oblate: Default::default(),
         local_ids: Vec::new(),
+        debris: Default::default(),
         systems: None,
     }
 }

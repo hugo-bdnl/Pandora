@@ -46,7 +46,7 @@
 
 use std::collections::BTreeMap;
 
-use pandora_events::{EventLog, next_due};
+use pandora_events::{EventLog, TidalAction, next_due};
 use pandora_model::{DynamicsRole, EventId, ObjectId};
 use pandora_sim::Contact;
 
@@ -521,7 +521,9 @@ impl World {
                         secondary,
                     } => {
                         let entry = self.tidal_candidate(rank, t_tdb_s, primary, secondary)?;
-                        if !self.tidal_journaled(&entry) {
+                        if !self.tidal_journaled(&entry)
+                            && self.tidal_action(&entry) != TidalAction::Ignore
+                        {
                             tidal.push(entry);
                         }
                     }

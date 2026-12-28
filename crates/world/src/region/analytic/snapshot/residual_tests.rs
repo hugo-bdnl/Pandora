@@ -80,6 +80,7 @@ fn rebuild(systems: &Arc<SystemsContext>, ids: Vec<ObjectId>) -> RebuildContext 
         test_mass_categories: Vec::new(),
         oblate: Arc::default(),
         local_ids: ids,
+        debris: std::collections::BTreeSet::new(),
         systems: Some(Arc::clone(systems)),
         flat_planets: Arc::default(),
     }

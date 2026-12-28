@@ -400,9 +400,9 @@ fn e6_the_builtin_registries_hold_six_event_types_and_no_spawned_category() {
     ] {
         assert!(r.events.get(&kind(k)).is_some(), "{k}");
     }
-    assert_eq!(r.events.kinds().count(), 9);
+    assert_eq!(r.events.kinds().count(), 10);
     assert!(r.categories.get(&CategoryId::new("spawned")).is_none());
-    assert_eq!(r.categories.iter().count(), 6);
+    assert_eq!(r.categories.iter().count(), 7);
 }
 
 #[test]

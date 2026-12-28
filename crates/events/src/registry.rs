@@ -10,6 +10,7 @@ use crate::change::EventOutcome;
 use crate::envelope::EventKind;
 use crate::error::EventError;
 use crate::system::{SystemMarks, SystemReporter};
+use crate::tidal::TidalPolicy;
 
 pub struct EventContext<'a> {
     pub t_tdb_s: f64,
@@ -97,6 +98,27 @@ pub trait EventType: Send + Sync {
         let _ = (payload, ctx);
         SystemMarks::default()
     }
+    /// Charge utile à garder au journal à la place de la saisie, complétée de ce qui n'existera plus après l'événement
+    /// (`effets-visuels.md` § 7). Pur, lu à `t_e` avant application. Défaut : rien à ajouter.
+    fn record(
+        &self,
+        payload: &serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Option<serde_json::Value> {
+        let _ = (payload, ctx);
+        None
+    }
+    /// La charge utile sans ce que [`Self::record`] y a ajouté, pour un événement finalement ignoré. `None` : rien à ôter.
+    fn discard_record(&self, payload: &serde_json::Value) -> Option<serde_json::Value> {
+        let _ = payload;
+        None
+    }
+    /// La même saisie, limitée pour ne pas ajouter de corps : le monde l'applique quand la région n'a plus de place.
+    /// `None` : le type n'a pas de repli.
+    fn with_fewer_bodies(&self, payload: &serde_json::Value) -> Option<serde_json::Value> {
+        let _ = payload;
+        None
+    }
     /// `RegionId` des régions que la charge utile crée (ADR-0030 point 2). Défaut : aucune.
     fn created_region_ids(&self, payload: &serde_json::Value) -> Vec<u32> {
         let _ = payload;
@@ -127,6 +149,7 @@ pub trait EventType: Send + Sync {
 pub struct EventRegistry {
     types: BTreeMap<EventKind, Arc<dyn EventType>>,
     system_reporter: Option<Arc<dyn SystemReporter>>,
+    tidal_policy: Option<Arc<dyn TidalPolicy>>,
 }
 
 impl EventRegistry {
@@ -148,6 +171,16 @@ impl EventRegistry {
     pub fn with_system_reporter(mut self, reporter: Arc<dyn SystemReporter>) -> Self {
         self.system_reporter = Some(reporter);
         self
+    }
+
+    /// Ce que devient une entrée sous la limite de marée ; sans elle, un avertissement.
+    pub fn with_tidal_policy(mut self, policy: Arc<dyn TidalPolicy>) -> Self {
+        self.tidal_policy = Some(policy);
+        self
+    }
+
+    pub fn tidal_policy(&self) -> Option<&Arc<dyn TidalPolicy>> {
+        self.tidal_policy.as_ref()
     }
 
     pub fn system_reporter(&self) -> Option<&Arc<dyn SystemReporter>> {

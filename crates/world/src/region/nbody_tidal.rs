@@ -25,6 +25,7 @@
 
 use std::collections::BTreeSet;
 
+use super::subsystems::absolute_members;
 use pandora_sim::tidal::{TidalEntry, tidal_entries, tidal_entry_at};
 use pandora_sim::{BodyState, Integrator};
 
@@ -433,6 +434,7 @@ impl<I: Integrator> NBodyRegion<I> {
             .filter_map(|&(system, member)| self.virtual_index_of(system, member))
             .collect();
         let armed: Vec<usize> = touched.iter().copied().chain(members).collect();
+        self.tidal_of_edited_planets(t_e_tdb_s, applied);
         if !armed.is_empty() && !self.propagator.is_empty() {
             self.propagator
                 .arm_tidal_check(t_e_tdb_s, None, Some(&armed))
@@ -451,6 +453,59 @@ impl<I: Integrator> NBodyRegion<I> {
             self.push_tidal(massive_entry(&e), t_e_tdb_s);
         }
         Ok(())
+    }
+
+    /// R-2 b d'une planète à système vivant posée, ou changée, par un événement : le global n'en voit que le barycentre,
+    /// écarté ci-dessus, et les paires de membres ne la comparent qu'à ses lunes. Elle est examinée ici avec son propre état
+    /// face aux corps du global. L'entrée porte le membre 0 : une dissolution au même instant la suit.
+    fn tidal_of_edited_planets(&mut self, t_e_tdb_s: f64, applied: &MassiveApplied) {
+        for &(system, member) in &applied.changed_member_ranks {
+            if member != 0 {
+                continue;
+            }
+            let Some((bodies, barycentre)) = self.with_planet_for_barycentre(system, applied)
+            else {
+                continue;
+            };
+            let radii: Vec<f64> = bodies.iter().map(|b| b.radius_m).collect();
+            let planet = |i: usize| {
+                if i == barycentre {
+                    Local::Member { system, member: 0 }
+                } else {
+                    Local::Massive(i)
+                }
+            };
+            for e in tidal_entry_at(t_e_tdb_s, &bodies, &radii, &[barycentre]) {
+                let entry = PendingEntry {
+                    t_tdb_s: e.t_tdb_s,
+                    primary: planet(e.primary),
+                    secondary: planet(e.secondary),
+                };
+                self.push_tidal(entry, t_e_tdb_s);
+            }
+        }
+    }
+
+    /// Les corps du global après l'événement, la planète du système `system` à la place de son barycentre, et son indice.
+    fn with_planet_for_barycentre(
+        &self,
+        system: usize,
+        applied: &MassiveApplied,
+    ) -> Option<(Vec<BodyState>, usize)> {
+        let subs = self.subs.as_ref()?;
+        let slot = subs.slot_of(system)?;
+        let (live, sys) = (&subs.live[slot], &subs.set.systems()[slot]);
+        let (rho, drho) = sys.current_state();
+        let mut bodies = applied.bodies_after.clone();
+        let centre = bodies.get_mut(live.barycentre)?;
+        let (position_m, velocity_m_per_s) = *absolute_members(centre, &rho, &drho).first()?;
+        *centre = BodyState {
+            gm_m3_per_s2: *sys.gm().first()?,
+            radius_m: live.orbits.first()?.radius_m,
+            position_m,
+            velocity_m_per_s,
+        };
+        Some((bodies, live.barycentre))
     }
 
     /// Entrées d'instant <= `limit_tdb_s`, en indices locaux (voir `RegionPropagator::occurrences_until`).

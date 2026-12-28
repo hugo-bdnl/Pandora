@@ -28,7 +28,7 @@ use pandora_sim::{BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, test_m
 
 use crate::error::{FidelityRefusal, WorldError};
 use crate::event_status::SkipReason;
-use crate::region::nbody::default_step_params;
+use crate::region::nbody::{cluster_dissolves, default_step_params};
 use crate::region::{
     AnalyticGroup, AnalyticRegion, FrozenRegion, NBodyRegion, RegionPropagator, invalid,
 };
@@ -342,6 +342,7 @@ impl World {
                 .iter()
                 .find(|b| b.id == id && b.role == DynamicsRole::Massive)
         };
+        let debris = self.debris_ids();
         let mut candidates: Vec<SystemBuild> = Vec::new();
         for (rank, def) in context.defs.iter().enumerate() {
             let Some(planet) = find(def.planet) else {
@@ -349,6 +350,16 @@ impl World {
             };
             let moons: Option<Vec<&RegionBody>> = def.members.iter().map(|m| find(*m)).collect();
             let Some(moons) = moons else { continue };
+            // Planète rompue, ou lune rompue d'une façon qui dissout son système : pas de reformation (même règle
+            // qu'à la rupture).
+            let broken =
+                debris.contains(&def.planet)
+                    || def.members.iter().enumerate().any(|(k, m)| {
+                        debris.contains(m) && cluster_dissolves(&context, rank, k + 1)
+                    });
+            if broken {
+                continue;
+            }
             let same = planet.gm_m3_per_s2.to_bits() == def.mu_planet_effective_m3_per_s2.to_bits()
                 && planet.radius_m.to_bits() == def.planet_radius_m.to_bits()
                 && moons.iter().enumerate().all(|(k, m)| {
@@ -387,6 +398,15 @@ impl World {
         }
         let kept = self.hierarchy_holds(&context, bodies, &candidates);
         (!kept.is_empty()).then(|| {
+            // La région recompose le champ zonal depuis ces constantes : un amas n'y figure plus (EVA § 2.4).
+            let context = if debris.is_empty() {
+                context
+            } else {
+                Arc::new(SystemsContext {
+                    oblate: Arc::new(crate::zonal::without_debris(&context.oblate, &debris)),
+                    ..(*context).clone()
+                })
+            };
             Arc::new(SystemsBuild {
                 context,
                 systems: kept,
@@ -469,7 +489,9 @@ impl World {
         let massive = global_massive(&bodies, systems.as_deref());
         let mut params = default_step_params(t_e, DEFAULT_EPS);
         params.dt_max_test_mass_s = test_mass_dt_max_s(&massive, primary.map(|_| 0));
-        let zonal = crate::zonal::zonal_field_for(&bodies, &self.oblate)?;
+        // Un amas de débris reste un point massif d'un niveau à l'autre (EVA § 2.4).
+        let oblate = crate::zonal::without_debris(&self.oblate, &self.debris_ids());
+        let zonal = crate::zonal::zonal_field_for(&bodies, &oblate)?;
         let build = RegionBuild {
             flat_planets: Arc::clone(&self.flat_planets),
             zonal,

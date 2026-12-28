@@ -126,6 +126,7 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
 
 pub use replay::ReplayBudget;
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
+pub(crate) use subsystems::cluster_dissolves;
 
 pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION, VERSION_BEFORE_4B};
 
@@ -657,6 +658,10 @@ where
         self.massive_bound()
     }
 
+    fn fits_a_fragment(&self, local: usize) -> bool {
+        self.room_for_a_fragment(local)
+    }
+
     fn apply_massive(
         &mut self,
         t_e_tdb_s: f64,
@@ -667,7 +672,8 @@ where
         // `t_e` avec son motif (source d'EF-45). Un retrait de lune qui en laisse au moins une garde le système vivant, comme les
         // éditions de GM, de rayon et d'état d'un membre (`nbody_member_edit.rs`, lots 1e et 1f).
         let before = self.armed_layout();
-        let dissolutions = self.removal_dissolutions(edits);
+        let mut dissolutions = self.removal_dissolutions(edits);
+        dissolutions.extend(self.disruption_dissolutions(edits));
         if !dissolutions.is_empty() {
             let folded: Vec<usize> = dissolutions.iter().map(|d| d.system).collect();
             self.dissolve_systems(t_e_tdb_s, &folded)?;
@@ -868,6 +874,7 @@ where
             Change::SetProperty { .. } => {
                 test_mass(local, self)?;
             }
+            Change::SetCategory { .. } => return Err(massive_unsupported()),
             Change::SetFidelity { .. } | Change::Suspend { .. } => {}
             Change::AddRegion { .. } => {
                 return Err(invalid("région N-corps : AddRegion relève du monde"));

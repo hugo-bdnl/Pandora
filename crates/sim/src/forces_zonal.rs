@@ -338,6 +338,22 @@ impl ZonalField {
         Self { bodies }
     }
 
+    /// Le champ quand le corps `index` devient un point massif (amas de débris, `J_n = 0`) : son terme sort du champ, et
+    /// s'il est une lune, il sort des listes de membres. Aucun indice ne change. La liste `members` ne porte que les `ΔJ_n` des
+    /// lunes repliées : le corps qui en sort subit toujours J2 et J4 de sa planète (EVA § 2.4).
+    pub fn without_oblateness(&self, index: usize) -> Self {
+        let bodies = self
+            .bodies
+            .iter()
+            .filter(|b| b.index != index)
+            .map(|b| ZonalBody {
+                members: b.members.iter().copied().filter(|m| *m != index).collect(),
+                ..b.clone()
+            })
+            .collect();
+        Self { bodies }
+    }
+
     /// Le champ dans une autre numérotation des corps (lot 1f, bac à sable du tir visé) : `map` rend le nouvel indice d'un
     /// corps, ou `None` s'il n'y figure pas. Un corps aplati sans nouvel indice sort du champ ; un membre sans nouvel indice sort de
     /// sa liste. Les constantes sont gardées telles quelles.

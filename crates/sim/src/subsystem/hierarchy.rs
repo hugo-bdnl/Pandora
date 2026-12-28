@@ -30,6 +30,8 @@ pub enum BreakMotif {
     /// La dernière lune du système est retirée (EF-20, lot 1f) : la planète seule n'est plus un système. Libellé provisoire,
     /// question ouverte au lot 1f (lunes-et-aplatissement.md § 6 ne nomme que `PlanetRemoved`).
     LastMoonRemoved,
+    /// Un membre du système est rompu (deux amas), ou la planète, ou une lune à figure propre, devient un amas (EVA § 2.4).
+    Disrupted,
 }
 
 impl BreakMotif {
@@ -41,6 +43,7 @@ impl BreakMotif {
             Self::Intrusion => "intrusion",
             Self::PlanetRemoved => "planet-removed",
             Self::LastMoonRemoved => "last-moon-removed",
+            Self::Disrupted => "disrupted",
         }
     }
 
@@ -52,6 +55,7 @@ impl BreakMotif {
             "intrusion" => Some(Self::Intrusion),
             "planet-removed" => Some(Self::PlanetRemoved),
             "last-moon-removed" => Some(Self::LastMoonRemoved),
+            "disrupted" => Some(Self::Disrupted),
             _ => None,
         }
     }

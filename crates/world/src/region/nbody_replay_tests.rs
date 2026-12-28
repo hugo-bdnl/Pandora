@@ -145,6 +145,7 @@ fn replay_units(env: &Env, file: &SaveFile) -> u64 {
             .collect(),
         oblate: Arc::default(),
         local_ids: Vec::new(),
+        debris: std::collections::BTreeSet::new(),
         systems: systems_context(&env.ds).expect("contexte"),
     };
     let budget = Arc::new(ReplayBudget::new(MEASURE_UNITS));

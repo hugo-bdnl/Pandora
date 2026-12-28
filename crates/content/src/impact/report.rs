@@ -13,6 +13,9 @@ use pandora_model::{
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G;
 use pandora_sim::tidal;
 
+use crate::categories::debris_cluster::DEBRIS_CLUSTER_ID;
+
+use crate::categories::Star;
 use crate::impact::crater::{Crater, CraterInput, CraterNotApplicable, crater};
 use crate::impact::energy::{
     dissipated_energy_j, mutual_potential_energy_j, tnt_equivalent_kg, transferred_angular_momentum,
@@ -26,6 +29,7 @@ use crate::impact::targets::{
     atmosphere_not_modelled, has_solid_surface, icy_target, mean_density_kg_m3,
     surface_density_kg_m3,
 };
+use pandora_model::Category;
 
 const PI: f64 = std::f64::consts::PI;
 /// `γ` au-delà duquel le cratère est sans objet : 10⁻³ (proposition de l'astrophysicist, impacts.md § Cratère).
@@ -332,13 +336,19 @@ fn surface_mentions(b: &mut Builder, t: &Body<'_>, g: &ImpactGeometry) {
 }
 
 fn roche_items(b: &mut Builder, t: &Body<'_>, p: &Body<'_>) {
-    if !tidal::roche_applies(t.mu, p.mu) {
+    // Un amas de débris n'est plus ni rompu ni averti (EVA § 2.4).
+    if p.object.category.0 == DEBRIS_CLUSTER_ID || !tidal::roche_applies(t.mu, p.mu) {
         return;
     }
     let limit = fluid_roche_limit_m(p.radius_m, t.mu, p.mu);
     b.estimated("roche-fluid-limit", limit, Unit::M, MODEL_ROCHE);
     if limit > t.radius_m + p.radius_m {
-        b.warn("impact-tidal-disruption-not-simulated");
+        // EVA § 2.1 : une étoile a son propre texte, jamais celui des petits corps.
+        b.warn(if p.object.category == Star.id() {
+            crate::events::tidal_warning::STAR_MENTION
+        } else {
+            "impact-tidal-disruption-not-simulated"
+        });
     }
 }
 

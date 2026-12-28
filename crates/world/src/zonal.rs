@@ -11,10 +11,12 @@
 //! **Pôle cinématique (CA-111).** Le pôle est le modèle IAU/pck du fichier de données : fonction pure du temps, jamais lue ni
 //! écrite par un événement. [`World::zonal_pole`] rend la direction pour un instant donné, identique avant et après un événement.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_data::OblateBody;
 use pandora_data::subsystem_bodies::Pole;
+use pandora_events::DEBRIS_PROPERTY;
 use pandora_model::{DynamicsRole, EventId, ObjectId, PropertyKey, Provenance, Quantity, keys};
 use pandora_sim::{IauPole, PoleAngle, ZonalBody, ZonalBodySpec, ZonalField};
 
@@ -100,6 +102,23 @@ pub fn zonal_field_for_ids(
     Ok(Some(Arc::new(field)))
 }
 
+/// Les corps aplatis moins les amas de débris (`J_n = 0`, EVA § 2.4) : un amas n'a plus de terme zonal et ne ressent plus
+/// de `ΔJ_n`. Les autres corps gardent les leurs.
+pub(crate) fn without_debris(
+    oblate: &[OblateBody],
+    debris: &BTreeSet<ObjectId>,
+) -> Vec<OblateBody> {
+    oblate
+        .iter()
+        .filter(|b| !debris.contains(&b.object))
+        .map(|b| {
+            let mut b = b.clone();
+            b.members.retain(|m| !debris.contains(m));
+            b
+        })
+        .collect()
+}
+
 /// Statut des constantes zonales d'un corps (EF-44, CA-111).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZonalStatus {
@@ -120,10 +139,27 @@ pub struct ZonalConstants {
 }
 
 impl World {
+    /// Les amas de débris du monde.
+    pub(crate) fn debris_ids(&self) -> BTreeSet<ObjectId> {
+        let key = PropertyKey::new(DEBRIS_PROPERTY);
+        self.store
+            .iter()
+            .filter(|o| o.properties.contains_key(&key))
+            .map(|o| o.id)
+            .collect()
+    }
+
     /// Constantes zonales de `id` (`None` : le corps n'est pas aplati, ou le monde n'a pas de corps aplati).
     pub fn zonal_constants(&self, id: ObjectId) -> Option<ZonalConstants> {
         let body = self.oblate.iter().find(|b| b.object == id)?;
         let object = self.store.get(id)?;
+        // Un amas de débris n'a plus d'aplatissement (EVA § 2.4).
+        if object
+            .properties
+            .contains_key(&PropertyKey::new(DEBRIS_PROPERTY))
+        {
+            return None;
+        }
         let modified_by = [keys::MASS, keys::GM, keys::RADIUS]
             .into_iter()
             .find_map(|key| match object.properties.get(&PropertyKey::new(key)) {

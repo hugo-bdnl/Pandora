@@ -62,6 +62,7 @@ category-moon = Lune
 category-dwarf-planet = Planète naine
 category-asteroid = Astéroïde
 category-test-mass = Masse-test
+category-debris-cluster = Amas de débris
 category-meteor = Météore
 category-small-body = Petit corps
 ui-model-kepler-conic = Conique képlérienne (analytique)
@@ -195,6 +196,7 @@ ui-model-leinhardt-stewart-2012-regime = Régime de collision de Leinhardt et St
 ui-model-roche-fluid-murray-dermott-1999 = Limite de Roche fluide (Murray et Dermott 1999)
 ui-model-impact-perfect-merge = Fusion parfaite des deux corps
 ui-model-tidal-entry-geometry = Géométrie à l'entrée sous la limite de Roche
+ui-model-disruption-mp20 = Part liée et part échappée à la rupture (modèle publié ; deux amas : construction de Pandora)
 
 # Types d'événement (U3b), un libellé par `EventKind` de `content`
 ui-event-kind-modify-body = Modification d'un corps
@@ -208,8 +210,9 @@ ui-journal-creation-meteor = Création : météore
 ui-event-kind-remove-body = Suppression d'un corps
 ui-event-kind-set-fidelity = Changement de fidélité
 ui-event-kind-impact = Impact
-ui-event-kind-tidal-warning = Rupture par marée (avertissement)
+ui-event-kind-tidal-warning = Limite de marée (avertissement)
 ui-event-kind-long-advance = Avance de plus de 100 ans
+ui-event-kind-disruption = Rupture d'un astre
 
 # Événements : bouton, panneau, date, origine et statut (U3a, U3e)
 ui-events-button = Événements
@@ -243,7 +246,8 @@ ui-journal-goto = Aller à
 ui-journal-skip-reason = Ignoré : { $reason }
 ui-journal-raw-reason = Détail : { $reason }
 ui-journal-object-pair = { $first } et { $second }
-ui-journal-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
+ui-journal-tidal-group = { $body } : sous la limite de marée d'un corps fluide ({ $primary }). Cohésion inconnue, rupture non calculée (entrées : { $count }, dernière le { $date } UTC)
+ui-journal-tidal-star-group = { $body } : sous la limite de marée ({ $primary }). Perte de matière d'une étoile non calculée (entrées : { $count }, dernière le { $date } UTC)
 ui-journal-group-expand = Afficher les entrées
 ui-journal-group-collapse = Masquer les entrées
 
@@ -262,7 +266,8 @@ ui-notice-view-report = Voir le rapport
 ui-notice-goto = Aller à l'astre
 ui-notice-catalog-absorbed = Astéroïdes absorbés : { $body } (nombre : { $count }, dernier le { $date } UTC)
 ui-notice-event-warnings = Événement { $event } : { $warnings }
-ui-notice-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
+ui-notice-tidal-group = { $body } : sous la limite de marée d'un corps fluide ({ $primary }). Cohésion inconnue, rupture non calculée (entrées : { $count }, dernière le { $date } UTC)
+ui-notice-tidal-star-group = { $body } : sous la limite de marée ({ $primary }). Perte de matière d'une étoile non calculée (entrées : { $count }, dernière le { $date } UTC)
 
 # Panneau du corps : grandeurs et boutons d'événement (U3f)
 ui-row-luminosity = Luminosité
@@ -428,6 +433,7 @@ ui-dissolve-motif-hill-exit = lune au-delà de la moitié du rayon de Hill (chan
 ui-dissolve-motif-intrusion = corps massif dans la sphère de Hill (changement de schéma)
 ui-dissolve-motif-planet-removed = planète retirée
 ui-dissolve-motif-last-moon-removed = dernière lune retirée
+ui-dissolve-motif-disrupted = astre rompu
 ui-row-speed-star = Vitesse par rapport à l'étoile
 ui-row-distance-star = Distance à l'étoile
 ui-report-parties = Projectile : { $projectile }, cible : { $target }

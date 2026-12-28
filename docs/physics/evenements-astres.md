@@ -237,8 +237,12 @@ T     = 5772 K × [ (L/L☉ᴺ) / (R/R☉ᴺ)² ]^(1/4)      R = 12 450 m, R☉�
 ## 2. Rupture par marée
 
 ### 2.1 Qui, quand
-- **Rompus** : planètes et lunes. **Avertis seulement** : astéroïdes, comètes, météores, visiteurs, Cérès, Pallas, Vesta. Texte : « sous la limite de
-  marée d'un corps fluide ; sa cohésion est inconnue, la rupture n'est pas calculée ». Étoiles et restes : jamais rompus en E2.2a.
+- **Rompus** : planètes, lunes, et planètes naines (`dwarf_planet`) de rayon ≥ 500 km (Pluton). **Avertis seulement** : astéroïdes, comètes, météores, visiteurs,
+  planètes naines plus petites (Cérès), Pallas, Vesta. Texte : « sous la limite de marée d'un corps fluide ; sa cohésion est inconnue, la rupture n'est pas calculée ».
+  Le seuil de 500 km est une **convention** : pression centrale `3μ²/(8πG R⁴)` de 678 MPa pour Pluton, plus que Charon (149 MPa), qui est rompu comme lune. Cérès
+  (144 MPa) est écartée par choix de périmètre (EF-65 (5)), pas par la physique.
+- **Étoiles** : jamais rompues en E2.2a, mais averties, avec leur propre texte : « sous la limite de marée ; perte de matière d'une étoile non calculée ». Jamais le
+  texte des petits corps. **Restes** (étoile à neutrons, trou noir) : ni rupture ni avertissement. Naine blanche : à trancher en E2.2b.
 - Critère : `d ≤ a_fluide = 2,456 R_S (μ_P/μ_S)^(1/3)`, paires de [R-1](impacts.md#limite-de-roche-ef-29b). Entrée R-2 (a) : à l'instant du franchissement. Entrée R-2 (b)
   (corps posé ou événement) : à `t_e`.
 - **Contact prévu (R-3) : l'impact l'emporte**, aucune rupture. Le rapport d'impact garde la mention de marée.
@@ -296,10 +300,16 @@ franchissement à **66 149 858,218154 s**, périastre à 66 151 781,347480 s, `|
 | Nouveau passage sous la limite | Ni nouvelle rupture ni avertissement. En réalité, l'amas s'étirerait en anneau ou en courant : non calculé |
 | Contact | Collision et fusion ordinaires |
 | Identité | Le plus lourd garde l'identifiant ; à égalité, l'amas lié. L'autre est un nouvel objet |
-| Lunes de `S` | Gardent position et vitesse, restent simulées. Deux amas : le sous-système est dissous (ADR-0029) |
-| `S` est une lune d'un système intégré | Un amas : elle reste membre, si ses `J_n` sont nuls. Deux amas : dissolution |
-| « Forcer la rupture » | Mêmes formules au `d` courant face au corps `P` autour duquel elle tourne (`creation-astres.md` § 6), donc un amas le plus souvent. « Hors modèle » si `d > a_fluide` |
+| Lunes de `S` | Gardent position et vitesse, restent simulées. Système de `S` : ligne « Planète `S` rompue » |
+| `S` est une lune d'un système intégré | Un amas : elle reste membre si elle n'a pas de figure propre et si les `ΔJ_n` du système sont nuls. Sinon, ou si deux amas : dissolution |
+| Aplatissement de `P`, resté intact | `J_n = 0` vise l'amas, pas `P` : l'amas et les autres lunes subissent toujours J2 et J4 de `P`. L'amas perd toujours les `ΔJ_n` des repliées (note) ; après dissolution, il perd aussi le 1PN de `P` (≤ 6 × 10⁻⁶ du J2 à `a_fluide`) |
+| Planète `S` rompue, avec des lunes | Son système est toujours dissous, un ou deux amas : ses `J_n` et les `ΔJ_n` de ses repliées disparaissent. Négligés avec eux : figure propre et 1PN des lunes (Io : 0,01°/an, contre 47°/an pour le J2 perdu) |
+| « Forcer la rupture » | Mêmes formules au `d` courant face au corps `P` autour duquel elle tourne (`creation-astres.md` § 6), donc un amas le plus souvent. « Hors modèle » si `d > a_fluide`. `P` est une paire : `μ_P` = somme des deux, `d` compté depuis leur barycentre |
 | « Détruire » | Un amas, même masse, même mouvement, « hors modèle » |
+
+**Note, `ΔJ_n`** (calcul du 2026-12-28) : ils ne valent que loin des lunes repliées (`lunes-et-aplatissement.md` § 3.5), or `a_fluide` est en dedans des principales. À `a_fluide`, J2 et J4
+font tourner le nœud de 3 537°/an (Io), 3 045°/an (Titan), 372°/an (Triton) : les perdre serait faux. Les `ΔJ_n` y ajouteraient à tort 53 % (Titan), 1,1 % (Triton), < 0,001 % (Jupiter).
+Amas de Titan, périastre 81 782 km, apoastre 1 187 070 km, contre des anneaux exacts : l'apside dérive à tort de 0,56° par orbite avec `ΔJ_n`, de 0,001° sans.
 
 Ignoré : autogravité et rotation du corps, chauffage, durée de la rupture, marées de l'amas, gaz.
 
@@ -399,7 +409,8 @@ Relecture depuis l'état absolu, 20 000 tirages, centre à ~10⁹ m de l'origine
 ε_i(G) = ½ |v_i − v_G|² − (1 + μ_i/μ_G) Σ_{j∈G} μ_j / |r_i − r_j|       v_G : barycentre de G ; μ_G = Σ_{j∈G} μ_j
 ```
 `i` est lié à une étoile si `ε_i(G) < 0` pour au moins un `G`. L'étoile hôte montrée suit les règles « autour de quoi tourne un corps »
-([creation-astres.md § 6](creation-astres.md#6-avertissements-de-stabilité)). Une lune hérite du sort de sa planète tant que son énergie planétocentrique est négative.
+([creation-astres.md § 6](creation-astres.md#6-avertissements-de-stabilité), corrigées le 2026-12-28 : la sphère de Hill de la planète passe avant une paire d'étoiles, cas J1 à J5), appliquées aux états
+de chaque instant, sans centre saisi ni astre « posé ». La planète d'une lune est l'hôte donné par ces règles. Une lune hérite du sort de sa planète tant que son énergie planétocentrique est négative.
 
 **Groupes `G`.** Le verdict « lié » dépend de cette liste, donc elle est fixée ici (convention). Pour un astre `i`, on part de toutes les étoiles et tous les restes de la région sauf `i`, chacun formant un groupe :
 

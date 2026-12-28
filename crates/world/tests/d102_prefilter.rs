@@ -262,9 +262,9 @@ fn recompute_the_grazing_angles() {
 }
 
 /// Angles de Titan (`titan`) qui encadrent l'impact sur Saturne à 30 m près : issus de `recompute_the_grazing_angles`
-/// (le bord est à `0,6200675444` ; ± 1e-7 rad vaut environ ± 30 m). Le test vérifie leur effet (impact ou écart mesuré).
-const GRAZE_BELOW_ALPHA: f64 = 0.6200674444;
-const GRAZE_ABOVE_ALPHA: f64 = 0.6200676495;
+/// (le bord est à `0,619000504` depuis que Titan, rompu, dissout le système de Saturne ; ± 1e-7 rad vaut environ ± 30 m). Le test vérifie leur effet (impact ou écart mesuré).
+const GRAZE_BELOW_ALPHA: f64 = 0.6190004012;
+const GRAZE_ABOVE_ALPHA: f64 = 0.6190006063;
 
 /// Un scénario : son nom, son déroulement, et les types d'événements attendus au journal, dans l'ordre.
 type Scenario<'a> = (&'a str, Box<dyn Fn(&mut World) + 'a>, Vec<&'a str>);
@@ -290,22 +290,17 @@ fn the_prefilter_gives_the_same_events_and_hashes_on_real_contacts_and_roche_ent
         (
             "Titan Roche",
             Box::new(move |w| titan(w, roche)),
-            vec!["modify-body", "tidal-warning"],
+            vec!["modify-body", "disruption", "dissolve-subsystem"],
         ),
         (
             "Titan frôle au-dessus (écart minimal d'environ 30 m, voir le test suivant)",
             Box::new(|w| titan(w, GRAZE_ABOVE_ALPHA)),
-            vec!["modify-body", "tidal-warning"],
+            vec!["modify-body", "disruption", "dissolve-subsystem"],
         ),
         (
             "Titan frôle au-dessous (touche, voir le test suivant)",
             Box::new(|w| titan(w, GRAZE_BELOW_ALPHA)),
-            vec![
-                "modify-body",
-                "tidal-warning",
-                "impact",
-                "dissolve-subsystem",
-            ],
+            vec!["modify-body", "disruption", "dissolve-subsystem", "impact"],
         ),
         (
             "une année calme",

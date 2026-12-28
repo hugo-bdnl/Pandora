@@ -2,6 +2,7 @@
 
 pub mod appearance;
 pub mod asteroid;
+pub mod debris_cluster;
 pub mod dwarf_planet;
 pub mod moon;
 pub mod planet;
@@ -13,6 +14,7 @@ use std::sync::OnceLock;
 use pandora_model::{Object, PropertyKey, PropertySpec, RenderHint, Unit, keys};
 
 pub use asteroid::Asteroid;
+pub use debris_cluster::DebrisCluster;
 pub use dwarf_planet::DwarfPlanet;
 pub use moon::Moon;
 pub use planet::Planet;

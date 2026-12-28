@@ -17,14 +17,15 @@ use pandora_model::{Object, ObjectId, ObjectStore, RegionId};
 use serde_json::Value;
 
 use self::verdicts::Side;
+use crate::categories::debris_cluster::DEBRIS_CLUSTER_ID;
 use crate::categories::star::STAR_ID;
-use crate::events::{create, create_system, impact, remove, spawn};
+use crate::events::{create, create_system, disruption, impact, remove, spawn};
 
 /// Identifiant du Soleil dans `data/bodies/bodies.json` (`"id": 0`).
 pub const SUN_OBJECT_ID: u64 = 0;
 
 /// Catégories qui ont une ligne ; les autres sont comptées (EVA § 4 : « Astéroïdes, comètes : comptes »).
-const LISTED_CATEGORIES: [&str; 4] = [STAR_ID, "planet", "moon", "dwarf_planet"];
+const LISTED_CATEGORIES: [&str; 5] = [STAR_ID, "planet", "moon", "dwarf_planet", DEBRIS_CLUSTER_ID];
 
 fn is_star(object: &Object) -> bool {
     object.category.0 == STAR_ID
@@ -161,13 +162,16 @@ fn created_star(e: &EventEnvelope) -> Option<u64> {
 }
 
 /// La cause du rapport que l'événement `event` a dû produire, lue au journal seul : pour dire « non disponible » un
-/// rapport perdu (partie rechargée, EF-62 (4)). `None` : aucun. A3 et A4 y ajouteront leurs types.
+/// rapport perdu (partie rechargée, EF-62 (4)). `None` : aucun. A4 y ajoutera son type.
 pub fn expected_cause(event: &EventEnvelope, log: &EventLog) -> Option<SystemCause> {
     let is_star_id = |id: Option<u64>| {
         id.is_some_and(|id| id == SUN_OBJECT_ID || log.iter().any(|e| created_star(e) == Some(id)))
     };
     if created_star(event).is_some() {
         return Some(SystemCause::StarAdded);
+    }
+    if event.kind.0 == disruption::KIND {
+        return Some(SystemCause::Disruption);
     }
     let removed = match event.kind.0.as_str() {
         remove::KIND => payload_u64(event, "object"),
