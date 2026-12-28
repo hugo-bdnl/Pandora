@@ -12,7 +12,7 @@ seuil et aucun test existant modifiés. Aucune fenêtre ouverte : tout passe par
 | 225 (b) mouvement commun | **PASS** | 0,49 à 0,68 km/an dans le produit, seuil 0,8 ; 1,13 à 1,35 km/an au banc an −24, seuil propre 1,4 (dépassait 0,8 : attendu, corps absents du moteur, voir plus bas) |
 | 226 date, bits, mémoire, attente | **PASS** | Date atteinte, mêmes bits à 1 et 6 fils, pic 0,19 Go au plus (seuil 4 Go), attentes à 12 % près au pire (seuil : facteur 2) |
 | 227 partie de l'an 12 000 (automatique) | **PASS** | Hachage égal à la relecture et un an après |
-| 227 ouverture par la version d'E2.1 | **à faire à la main** | Fichier produit, marche à suivre ci-dessous |
+| 227 ouverture par la version d'E2.1 | **PASS** (à la main, 2026-12-28) | Refus avec message, date et journal inchangés, le temps repart |
 
 ## CA-225 : moteur contre DE441
 
@@ -146,14 +146,11 @@ chargement dans un second hôte (hachage égal), puis un an sur les deux (hachag
 
 ### Ouverture par la version d'E2.1 (à la main, une fois)
 
-Fichier : `.cache/e22a/partie-an-12000.pandora-save` (non versionné ; « Rejouer » le reproduit).
-
-1. Lancer `pandora.exe` de la version 0.2.0 (E2.1).
-2. Mettre en pause et noter la date affichée et, si la partie a des événements, leur liste.
-3. Menu **Fichier > Charger une partie…**, choisir le fichier. Si une confirmation d'abandon des changements apparaît, **Continuer**.
-4. Attendu : un refus, sans plantage. Message probable (d'après les textes actuels, à confirmer) : « La date … du scénario est hors de la
-   plage que la simulation peut atteindre. » Noter le message exact : il parle de « scénario » pour une partie.
-5. Vérifier que la partie en cours est intacte : même date, mêmes événements, et le temps repart normalement.
+Fait le 2026-12-28 avec Pandora 0.2.0, fichier `.cache/e22a/partie-an-12000.pandora-save` (non versionné ; « Rejouer » le reproduit).
+Partie en cours en pause au 2026-01-01 01:25:19 UTC, journal vide. **Fichier > Charger une partie…** : aucun plantage, avertissement
+« La date 11999-12-31 23:58:50 UTC du scénario est hors de la plage que la simulation peut atteindre. » Après le refus : même date, journal
+vide, toujours en pause ; « Reprendre » fait repartir le temps (04:54:01 trois secondes plus tard à 1 h/s) ; fermeture normale.
+Défauts mineurs : le message parle de « scénario » pour une partie, et l'infobulle du bandeau s'affiche deux fois.
 
 ## Fichiers et relevés
 

@@ -320,3 +320,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Notice d'une avance (lot A1.5 d'E2.2a)** : l'arrêt affiche aussi « Événement 1 appliqué », inutile pour l'utilisateur (`ui-dev`).
 - **Attente d'une avance (lot A1.6 d'E2.2a, R51)** : 178 s pour 10 000 ans dans le produit contre 86 s au noyau seul ; le coût du monde n'a pas été profilé (`physics-dev`).
 - **Taille d'une partie de l'an 12 000 (lot A1.6)** : 7,9 Mo mesurés, 1 à 2 Mo estimés par l'ADR-0033 § 5 ; sous la limite.
+- **Bandeau d'avertissement (vu en 0.2.0, lot A1.6)** : l'infobulle d'un message tronqué s'affiche deux fois, et le refus d'une partie parle de « scénario » ; vérifier dans la version actuelle (`ui-dev`, avec A2b).
