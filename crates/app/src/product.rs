@@ -602,6 +602,8 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
         | HostNotice::Exported(_)
         | HostNotice::GameSaved(_)
         | HostNotice::GameLoaded(_)
+        // Rapport à la demande (EF-66) : affiché par le lot A2b.
+        | HostNotice::SystemReport(_)
         | HostNotice::Progress { .. } => return None,
     };
     Some(HostNoticeView {
@@ -1033,6 +1035,7 @@ mod tests {
             title: MessageKey::from_static("event-report-impact"),
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         };
         let kept = notice_view(HostNotice::Notice {
             key: MessageKey::from_static("ui-notice-game-loaded"),
@@ -1129,6 +1132,7 @@ mod tests {
             title: key("report-impact-title"),
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         };
         let view = notice_view(HostNotice::Report(EventId(1), report.clone())).expect("report");
         assert_eq!(view.key, report.title);
@@ -1153,6 +1157,7 @@ mod tests {
             title: key("report-impact-title"),
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         };
         let with_id = [
             HostNotice::Report(EventId(4), report),

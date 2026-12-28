@@ -10,7 +10,7 @@ use std::sync::Arc;
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
 use pandora_events::{
     AimQuery, Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog,
-    EventOrigin, MAX_CREATED_REGIONS, StateLookup,
+    EventOrigin, EventOutcome, MAX_CREATED_REGIONS, StateLookup,
 };
 use pandora_model::{
     EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, Region, RegionId,
@@ -612,18 +612,37 @@ impl World {
             }
         }
         // `apply` à blanc : fonction pure des états à `t_e` lus dans les polynômes (ADR-0005).
-        let outcome = {
+        let (outcome, marks) = {
             let states = WorldStates {
                 world: self,
                 t_tdb_s: t_e,
             };
             let ctx = self.event_context(envelope.id, t_e, &states);
-            event_type.apply(&payload, &ctx)
+            (
+                event_type.apply(&payload, &ctx),
+                event_type.system_marks(&payload, &ctx),
+            )
         };
         let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(e) => return skip(&WorldError::Event(e)),
         };
+        // Rapport de système (EF-66) : lecture avant, puis après.
+        let watch = self.watch_system(&outcome.changes, marks, t_e);
+        let processed = self.apply_outcome(envelope, outcome, t_e)?;
+        Ok(self.conclude_system(envelope.id, watch, processed))
+    }
+
+    /// Applique le résultat d'`apply`, selon sa nature.
+    fn apply_outcome(
+        &mut self,
+        envelope: &EventEnvelope,
+        outcome: EventOutcome,
+        t_e: f64,
+    ) -> Result<Processed, WorldError> {
+        fn skip(e: &WorldError) -> Result<Processed, WorldError> {
+            Ok(Processed::Skipped(SkipReason::of(e)))
+        }
         if let [
             Change::Suspend {
                 until_tdb_s,

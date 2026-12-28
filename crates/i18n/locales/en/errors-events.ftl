@@ -25,6 +25,7 @@ event-aim-failed = The aimed shot does not reach its target: { $reason }
 
 event-report-impact = Impact report
 event-report-spawn = Body creation report
+event-report-system = System report
 event-report-tidal = Tidal disruption warning
 event-report-massive = Massive body change report
 event-report-set-fidelity = Fidelity change report

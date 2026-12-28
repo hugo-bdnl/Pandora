@@ -214,6 +214,8 @@ impl World {
         if t_tdb_s > SIM_MAX_TDB_S {
             return Err(WorldError::OutOfRange(t_tdb_s));
         }
+        // EF-66 : le départ est lu avant le premier événement.
+        self.ensure_system_baseline();
         let mut backup = None;
         let result = self.advance_loop(t_tdb_s, &mut backup);
         if result.is_err()

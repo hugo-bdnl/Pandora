@@ -99,6 +99,7 @@ fn creation_notice() -> HostNoticeView {
             title,
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         }),
         event: Some(EventId(1)),
     }

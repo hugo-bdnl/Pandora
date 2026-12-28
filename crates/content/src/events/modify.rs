@@ -435,5 +435,6 @@ fn isolated_report(ctx: &EventContext<'_>, changes: &[Change]) -> Option<Report>
         title: MessageKey::from_static("event-report-massive"),
         items: Vec::new(),
         warnings,
+        system: None,
     })
 }

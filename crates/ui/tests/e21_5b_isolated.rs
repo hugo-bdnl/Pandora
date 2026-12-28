@@ -366,6 +366,7 @@ fn an_impact_report_says_which_body_struck_which() {
         title,
         items: Vec::new(),
         warnings: Vec::new(),
+        system: None,
     };
     let view = scene.view(None, None, true);
     let plain = |id: u64, lang| {

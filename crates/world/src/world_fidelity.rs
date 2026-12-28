@@ -544,6 +544,7 @@ fn fidelity_report(report: Option<Report>, target: Fidelity) -> Option<Report> {
         title: MessageKey::from_static(REPORT_TITLE),
         items: Vec::new(),
         warnings: Vec::new(),
+        system: None,
     });
     report
         .warnings

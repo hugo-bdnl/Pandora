@@ -53,3 +53,4 @@
 - [E2.2a open points](project_e22a_open_points.md) — 2026-12-24 PO-1/3/6/8: neutron star V, kick after fallback, visitor presets + error rates, TOL-99
 - [E2.3 visual effects](project_e23_visual_effects.md) — 2026-12-27 effets-visuels.md validated, TOL-100..105, KW09 typos, compact SN kappa on 1987A, data to record
 - [E2.2a common drift](project_e22a_common_drift.md) — 2026-12-28 TOL-97 (b) = missing DE441 bodies (Eris), SB441-N373 by HTTP Range, bound 1.4 at year -24
+- [E2.2a system report](project_e22a_system_report.md) — 2026-12-28 star group tree by smallest a, lone star, no star left, Bond albedo table + source traps

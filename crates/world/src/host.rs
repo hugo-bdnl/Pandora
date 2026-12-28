@@ -37,6 +37,7 @@
 mod advance;
 mod events;
 mod pacing;
+mod report;
 mod sampler;
 mod save;
 mod scenario;
@@ -54,7 +55,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use pandora_data::{DataRoot, DataSet};
-use pandora_events::{EventKey, EventKind, EventLog, Report};
+use pandora_events::{EventKey, EventKind, EventLog, Report, SystemReport};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
 use pandora_scenario::{ImportWarning, ViewState};
 
@@ -141,6 +142,9 @@ pub enum HostCommand {
         /// Case « suivre aussi les lunes » au-delà de 100 ans : lue à partir d'A1.4, ici tout est suivi.
         follow_moons: bool,
     },
+    /// EF-66 : rapport de système à la demande, du départ de la partie (ou du dernier chargement) à la date présentée.
+    /// Réponse : `HostNotice::SystemReport`.
+    SystemReport,
     /// Arrête l'avance à la date atteinte (`world-advance-stopped`) ou le rejeu d'un import (`world-replay-stopped`).
     StopAdvance,
     Shutdown,
@@ -150,6 +154,8 @@ pub enum HostCommand {
 pub enum HostNotice {
     EventApplied(EventId),
     Report(EventId, Report),
+    /// Réponse à `HostCommand::SystemReport`. Le rapport d'un événement, lui, est dans `Report::system`.
+    SystemReport(Arc<SystemReport>),
     /// Un événement du journal est devenu inapplicable (ADR-0021 règle 6) : il reste au journal, l'état est celui d'avant
     /// lui. `key` et `args` : le motif (`SkipReason`).
     EventSkipped {
@@ -976,6 +982,7 @@ impl Worker {
             HostCommand::Import(path) => self.import(&path),
             HostCommand::SaveGame { path, view } => self.save_game(&path, view),
             HostCommand::LoadGame(path) => self.load_game(&path),
+            HostCommand::SystemReport => self.system_report(),
         }
         // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
         // vue ne retarde jamais sur le monde, qui est libre ici.

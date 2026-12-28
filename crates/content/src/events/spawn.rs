@@ -465,6 +465,7 @@ impl EventType for SpawnBody {
                 title: MessageKey::from_static(REPORT_TITLE),
                 items: Vec::new(),
                 warnings,
+                system: None,
             }),
         })
     }

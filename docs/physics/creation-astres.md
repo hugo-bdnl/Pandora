@@ -1,6 +1,6 @@
 # Création d'étoiles et de planètes (E2.1)
 
-_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »), puis pour les orbites rétrogrades et inclinées (§ 6, cas F à I). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
+_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »), puis pour les orbites rétrogrades et inclinées (§ 6, cas F à I) ; le 2026-12-28 : albédos des corps réels (§ 3.1). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
 Exigences EF-47 à EF-55, ENF-28 ; décisions D147 à D158 ; ADR-0030, 0031, 0032. Sources consultées le 2026-12-23 sauf mention contraire._
 
 Hors de ce modèle, par décision (livrables suivants) : évolution stellaire, vent, rupture par marée, supernova (E2.2) ; marées à long
@@ -201,6 +201,52 @@ retrouvés à 0,08 K près. Pluton a le même défaut (0,72 donne 32,2 K, la pag
 | Même étoile à 1 au + étoile créée de 0,3 M☉ (3,520 253 × 10²⁴ W) à 0,5 au | 0,25 | 260,3514 |
 | Même étoile à 1 au + étoile créée de 5 M☉ (2,810 515 × 10²⁹ W) à 50 au | 0,25 | 275,3795 |
 | Soleil, 0,05 au | 0,25 | 1158,351 |
+
+### 3.1 Albédos de Bond des corps réels (rapport de système, EF-66)
+
+Lus le 2026-12-28. À recopier dans une table du code (`crates/content`), pas dans `data/`. Un corps absent de la table : « non disponible », jamais une valeur par défaut.
+Choix entre plusieurs sources : une valeur donnée comme bolométrique (tout le spectre) d'abord, puis la plus récente. « V » : mesurée en lumière visible seulement.
+
+| Horizons | Corps | A | ± | Source, endroit lu | Autres valeurs, réserves |
+|---|---|---|---|---|---|
+| 199 | Mercure | 0,088 | 0,003 | Mallama 2017, arXiv:1703.02670, résumé et Table 1 | 0,068 [NSSDC] |
+| 299 | Vénus | 0,76 | non publiée | Haus et al. 2016, Icarus 272:178, doi:10.1016/j.icarus.2016.02.048, prépublication DLR, résumé | Modèle ajusté : 0,750 à 0,768 selon les réglages. 0,80 ± 0,02 : Tomasko et al. 1980, doi:10.1029/ja085ia13p08187, résumé, « preliminary » |
+| 399 | Terre | 0,294 | non publiée | [NSSDC], fiche Terre du 2024-11-15 | 99,1/340,0 = 0,2915 : Loeb et al. 2018, doi:10.1175/JCLI-D-17-0208.1, Table 5. Écart : 0,2 K |
+| 301 | Lune | 0,11 | non publiée | [NSSDC], fiche Lune du 2024-01-11 | Mal fixé. 0,136 à 7° de phase (Matthews 2008, doi:10.1364/AO.47.004981, résumé) n'est pas un albédo de Bond. La loi des modèles thermiques (Hayne et al. 2017, arXiv:1711.00977, Table A1), intégrée sur la sphère, donne 0,23 (calcul), soit 261 K au lieu de 270 |
+| 499 | Mars | 0,241 | 0,016 | Creecy et al. 2022, PNAS, doi:10.1073/pnas.2121084119, Résultats | Déduit de l'émission thermique **en supposant** le bilan annuel équilibré. 0,250 [NSSDC] |
+| 599 | Jupiter | 0,503 | 0,012 | [LI18], résumé (Cassini) | 0,343 ± 0,032 avant Cassini, repris par [NSSDC] |
+| 699 | Saturne | 0,41 | 0,02 | Wang et al. 2024, Nat. Commun. 15:5045, doi:10.1038/s41467-024-48969-9, résumé (Cassini) | 0,34 ± 0,03 (Voyager). Ombre et lumière des anneaux ignorées ici |
+| 799 | Uranus | 0,349 | 0,016 | Irwin et al. 2025, arXiv:2502.18971, résumé : moyenne sur une orbite | 0,326 à 0,348 selon la saison (Wang et al. 2025, arXiv:2502.20722) ; 0,300 ± 0,049 (Voyager) |
+| 899 | Neptune | 0,290 | 0,067 | Pearl, Conrath 1991, J. Geophys. Res. 96:18921, résumé (NTRS 19920029279) | Voyager ; aucune révision trouvée |
+| 999 | Pluton | 0,41 | 0,06 | Verbiscer et al. 2022, PSJ 3:95, doi:10.3847/PSJ/ac63a6, Table 18 (New Horizons, V) | **Désaccord** : 0,72 ± 0,07 [BU17], « preliminary », avec l'intégrale de phase de Triton ; 0,54, bolométrique, au nord de 30° S seulement (Hofgartner et al. 2023, PSJ 4:132, doi:10.3847/PSJ/ace3ab, résumé). De 39 à 32 K. 0,54 n'est pas retenu : une partie du globe seulement, sans incertitude publiée |
+| 901 | Charon | 0,29 | 0,05 | Buratti et al. 2019, ApJL 874:L3, doi:10.3847/2041-8213/ab0bff, résumé et éq. 4 : visible, « close to the bolometric » | 0,25 ± 0,04 (Verbiscer 2022, Table 18) ; 0,25 ± 0,03 [BU17] |
+| 1; | Cérès | 0,037 | 0,002 | Li et al. 2019, arXiv:1812.08361, § 4 (Dawn) : mesuré à 555 nm, donné comme bolométrique | – |
+| 501 | Io | 0,52 | non publiée | Simonelli et al. 2001, J. Geophys. Res. 106, doi:10.1029/2000JE001350, résumé : moyenne bolométrique | Chaleur interne non comptée |
+| 502 | Europe | 0,64 | 0,06 | Lange et al. 2026, arXiv:2604.14374v2, § 3.1 (Galileo PPR) : dispersion de la carte, surface observée seulement | 0,68 ± 0,05 (Grundy et al. 2007, cité par Ashkenazy 2019, arXiv:1608.07372) |
+| 503 | Ganymède | 0,35 | non publiée | Squyres, Veverka 1982, doi:10.1016/0019-1035(82)90172-5, résumé (NTRS 19830035745) (Voyager, 0,4 à 0,6 µm) | 0,42 ± 0,07, préliminaire (EPSC2026-1104) |
+| 504 | Callisto | 0,11 | non publiée | Idem | – |
+| 606 | Titan | 0,26 | 0,252 à 0,265 | Creecy et al. 2021, GRL, doi:10.1029/2021GL095356, Résultats (Cassini) : 0,264 en 2004-05, 0,252 en 2010, 0,265 en 2017 | Arrondi des trois |
+| 705 | Miranda | 0,200 | 0,030 | Karkoschka 2001, Icarus 151:51, doi:10.1006/icar.2001.6596, Table VII, **lue dans** Detre et al. 2020, arXiv:2006.09795, Table 6 | Valeurs « q × I/F », domaine de longueur d'onde non vérifié ; article d'origine non lu |
+| 701 | Ariel | 0,230 | 0,025 | Idem | 0,22 ± 0,1 (Nelson et al. 1987, doi:10.1029/JA092iA13p14905, résumé) |
+| 702 | Umbriel | 0,100 | 0,010 | Idem | 0,07 ± 0,05 (idem) |
+| 703 | Titania | 0,170 | 0,015 | Idem | 0,16 ± 0,12 (idem) |
+| 704 | Obéron | 0,140 | 0,015 | Idem | 0,19 ± 0,22 (idem) |
+| 801 | Triton | 0,85 | 0,05 | Hillier et al. 1991, J. Geophys. Res. 96:19203, doi:10.1029/91JA01736, résumé : bolométrique (Voyager) | 0,81 ± 0,04 (Verbiscer 2022, V) ; ~0,65 (1990, doi:10.1029/gl017i010p01761, résumé) : de 1,24 fois la température |
+
+- Sans sous-système chargé, Mars à Pluton portent les identifiants de barycentre 4 à 9 : même albédo. Pallas et Vesta ne sont que comptées dans le rapport : pas de valeur à donner.
+- **Limites** : température d'équilibre, pas de surface. Vénus : ~229 K ici, bien moins qu'au sol ; Terre : ~255 K, sans effet de serre. Les géantes émettent plus qu'elles n'absorbent, et leur chaleur interne n'est pas
+  comptée (Neptune : 46,6 K d'équilibre, 59,3 K mesurés, Pearl et Conrath 1991). Albédo supposé constant : il changerait si l'atmosphère, la glace ou le spectre de l'étoile changeaient ; après une supernova, « estimation ».
+- L'analogue « glace » du § 2.2 reste 0,72 : c'est une convention pour les astres créés, plus la valeur retenue pour Pluton.
+
+Contrôle (`TOL-96` (b)) : `L☉ᴺ`, distance = demi-grand axe des fiches [NSSDC]. 1 361,1665 W/m² à 1 au.
+
+| Corps | d (au) | A | `T_eq` (K) |
+|---|---|---|---|
+| Vénus | 0,72333199 | 0,76 | 229,0572 |
+| Terre | 1,00000011 | 0,294 | 255,1297 |
+| Jupiter | 5,20336301 | 0,503 | 102,4488 |
+
+Dans le rapport, la distance est celle de l'instant : la Terre va de 253 à 257 K, Mercure de 398 à 491 K.
 
 ## 4. Placement
 

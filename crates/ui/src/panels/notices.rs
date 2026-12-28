@@ -916,6 +916,7 @@ mod clock_tests {
             ),
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         });
         impact.members = vec![impact.notice.clone()];
         let rows = [impact];

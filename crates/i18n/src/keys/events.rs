@@ -23,6 +23,7 @@ pub const AIM_UNAVAILABLE: &str = "event-aim-unavailable";
 pub const AIM_FAILED: &str = "event-aim-failed";
 pub const REPORT_IMPACT: &str = "event-report-impact";
 pub const REPORT_SPAWN: &str = "event-report-spawn";
+pub const REPORT_SYSTEM: &str = "event-report-system";
 pub const REPORT_TIDAL: &str = "event-report-tidal";
 pub const REPORT_MASSIVE: &str = "event-report-massive";
 pub const REPORT_SET_FIDELITY: &str = "event-report-set-fidelity";
@@ -47,6 +48,7 @@ pub const ALL: &[&str] = &[
     AIM_FAILED,
     REPORT_IMPACT,
     REPORT_SPAWN,
+    REPORT_SYSTEM,
     REPORT_TIDAL,
     REPORT_MASSIVE,
     REPORT_SET_FIDELITY,
@@ -66,7 +68,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("event-")));
-        assert_eq!(ALL.len(), 22);
+        assert_eq!(ALL.len(), 23);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

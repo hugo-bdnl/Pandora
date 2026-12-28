@@ -154,6 +154,7 @@ fn report(rows: usize) -> Report {
             MessageKey::from_static(impact::IMPACT_ESTIMATE),
             MessageKey::from_static(impact::IMPACT_ATMOSPHERE_NOT_MODELLED),
         ],
+        system: None,
     }
 }
 

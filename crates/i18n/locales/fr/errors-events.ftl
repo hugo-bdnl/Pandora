@@ -25,6 +25,7 @@ event-aim-failed = Le tir visé n'aboutit pas : { $reason }
 
 event-report-impact = Rapport d'impact
 event-report-spawn = Rapport de création d'un corps
+event-report-system = Rapport de système
 event-report-tidal = Avertissement de rupture par marée
 event-report-massive = Rapport de modification d'un corps massif
 event-report-set-fidelity = Rapport de changement de fidélité

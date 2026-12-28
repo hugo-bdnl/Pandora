@@ -25,6 +25,7 @@ mod world_fidelity;
 mod world_field;
 mod world_massive;
 mod world_regions;
+mod world_report;
 mod world_save;
 mod world_scenario;
 mod world_suspend;

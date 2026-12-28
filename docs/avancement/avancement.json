@@ -8,11 +8,11 @@
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-28", "texte": "Le moteur sait dire quels astres restent, partent ou sont détruits après un événement, avec leur orbite et leur température" },
     { "date": "2026-12-28", "texte": "Avance de 10 000 ans vérifiée : environ 3 minutes d'attente, positions proches de celles de la NASA, sauvegarde exacte" },
     { "date": "2026-12-28", "texte": "Le bouton « Avancer… » fonctionne : durée ou date, attente estimée, arrêt en route et précision affichée" },
     { "date": "2026-12-28", "texte": "Le moteur avance de 10 000 ans en quelques minutes : planètes calculées, lunes gardées sur leur orbite" },
-    { "date": "2026-12-27", "texte": "Le moteur sait avancer de 100 ans d'un coup, avec le même résultat qu'à vitesse normale" },
-    { "date": "2026-12-27", "texte": "Pandora sait calculer jusqu'en l'an 12 077, avec le bon axe de la Terre" }
+    { "date": "2026-12-27", "texte": "Le moteur sait avancer de 100 ans d'un coup, avec le même résultat qu'à vitesse normale" }
     ],
   "etapes": [
     {
@@ -72,7 +72,7 @@
             { "nom": "Conception, partie 1", "etat": "fait", "taches": ["Moteur mesuré jusqu'à 10 000 ans", "Modèle physique", "Spec, 45 critères"] },
             { "nom": "A0 Parties actuelles figées", "etat": "fait" },
             { "nom": "A1 Avancer jusqu'en 12 077", "etat": "fait", "taches": [{ "nom": "Calcul au-delà de 2076 et axe de la Terre", "etat": "fait" }, { "nom": "Saisir ces dates", "etat": "fait" }, { "nom": "Calcul d'une avance", "etat": "fait" }, { "nom": "Lunes et astéroïdes simplifiés", "etat": "fait" }, { "nom": "Bouton Avancer et précision affichée", "etat": "fait" }, { "nom": "Vérification sur 10 000 ans", "etat": "fait" }] },
-            { "nom": "A2 Rapport de système", "etat": "encours", "taches": [{ "nom": "Calcul du rapport", "etat": "encours" }, "Écran du rapport"] },
+            { "nom": "A2 Rapport de système", "etat": "encours", "taches": [{ "nom": "Calcul du rapport", "etat": "fait" }, { "nom": "Écran du rapport", "etat": "encours" }] },
             { "nom": "A3 Planète déchirée" },
             { "nom": "A4 Supernova forcée" },
             { "nom": "A5 Visiteurs interstellaires" },

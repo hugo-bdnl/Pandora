@@ -325,6 +325,7 @@ impl EventType for CreateSystem {
                 title: MessageKey::from_static(REPORT_TITLE),
                 items: Vec::new(),
                 warnings,
+                system: None,
             }),
         })
     }

@@ -55,6 +55,7 @@ pub use stability::{
 };
 pub use star::{STAR_ROTATION_PERIOD_S, StarDefaults, star_defaults};
 pub use surface::{SURFACE_GENERATOR_ID, SURFACE_VERSION, default_surface_seed};
+pub(crate) use system::hosts;
 pub use system::{Host, SystemBody, centre_of, is_moon};
 pub use temperature::equilibrium_temperature_k;
 pub use throughput::{ThroughputInput, estimate_years_per_s, warns_slowdown};

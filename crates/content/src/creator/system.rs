@@ -193,7 +193,7 @@ fn infer(
 }
 
 /// Hôte de chaque corps, dans l'ordre de `system` ; `None` : racine, ou corps lié à rien.
-pub(super) fn hosts(system: &[SystemBody]) -> Vec<Option<Host>> {
+pub(crate) fn hosts(system: &[SystemBody]) -> Vec<Option<Host>> {
     let mut order: Vec<usize> = (0..system.len()).collect();
     order.sort_by(|&a, &b| {
         system[b]

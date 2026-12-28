@@ -53,6 +53,7 @@ fn report(
         title: MessageKey::from_static(title),
         items,
         warnings,
+        system: None,
     }
 }
 

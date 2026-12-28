@@ -26,7 +26,8 @@
 //! `apply` est pur (ADR-0005) : il ne lit que la charge utile et le contexte (états à `t_e`, repère local de la région).
 
 use pandora_events::{
-    Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
+    BodyFate, Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
+    SystemMarks,
 };
 use pandora_model::{
     DerivedInput, DynamicsRole, ModelError, ModelId, Object, ObjectId, PropertyKey, Provenance,
@@ -345,6 +346,16 @@ impl EventType for Impact {
             changes: merged.unwrap_or_else(|| absorb(&absorbed)),
             report: Some(report),
         })
+    }
+
+    /// Le projectile est l'astre absorbé, avec ou sans transfert (EF-66, verdict « absorbé »).
+    fn system_marks(&self, payload: &serde_json::Value, _ctx: &EventContext<'_>) -> SystemMarks {
+        SystemMarks {
+            cause: None,
+            fates: parse(payload)
+                .map(|p| vec![(ObjectId(p.projectile), BodyFate::Absorbed)])
+                .unwrap_or_default(),
+        }
     }
 
     fn created_object_ids(&self, _payload: &serde_json::Value) -> Vec<u64> {

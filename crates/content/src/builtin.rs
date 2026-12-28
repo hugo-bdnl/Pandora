@@ -38,7 +38,8 @@ pub fn builtin() -> Result<Registries, EventError> {
         .register(Arc::new(CreateSystem))?
         .register(Arc::new(Impact))?
         .register(Arc::new(TidalWarning))?
-        .register(Arc::new(LongAdvance))?;
+        .register(Arc::new(LongAdvance))?
+        .with_system_reporter(Arc::new(crate::system_report::Reporter));
     Ok(Registries { categories, events })
 }
 

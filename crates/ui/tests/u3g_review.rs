@@ -368,6 +368,7 @@ fn report_notice(id: u64, title: &'static str) -> HostNoticeView {
             title: MessageKey::from_static(title),
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         }),
         event: Some(EventId(id)),
     }

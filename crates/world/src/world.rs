@@ -171,6 +171,11 @@ pub struct World {
     pub(crate) suspension: Option<Arc<crate::world_suspend::Suspension>>,
     /// Fin de l'avance longue effacée par le dernier retour arrière, pour la notice (TX-32).
     pub(crate) erased_advance: Option<f64>,
+    /// Le monde au départ de la partie (ou au dernier chargement), pour le rapport de système à la demande (EF-66).
+    /// Lecture : hors des snapshots, du hachage et de la partie enregistrée.
+    pub(crate) system_baseline: Option<Arc<pandora_events::SystemSnapshot>>,
+    /// Effets déclarés des événements appliqués (absorbé, détruit, rompu), même statut hors état que la base.
+    pub(crate) system_fates: BTreeMap<EventId, Vec<(ObjectId, pandora_events::BodyFate)>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -704,6 +709,8 @@ impl World {
             orientations: Arc::default(),
             suspension: None,
             erased_advance: None,
+            system_baseline: None,
+            system_fates: BTreeMap::new(),
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
         if sync_props {

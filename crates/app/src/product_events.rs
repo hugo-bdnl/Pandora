@@ -126,7 +126,10 @@ fn changes_events(notice: &HostNotice) -> bool {
         | HostNotice::GameLoaded(_) => true,
         HostNotice::Progress { replay_fraction } => *replay_fraction >= 1.0,
         HostNotice::Notice { key, .. } => key.0 == NOTICE_JUMP_CHANGES_DROPPED,
-        HostNotice::Fatal { .. } | HostNotice::Exported(_) | HostNotice::GameSaved(_) => false,
+        HostNotice::Fatal { .. }
+        | HostNotice::Exported(_)
+        | HostNotice::GameSaved(_)
+        | HostNotice::SystemReport(_) => false,
     }
 }
 

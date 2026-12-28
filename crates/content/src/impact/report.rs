@@ -400,6 +400,7 @@ pub fn impact_report(inputs: &ImpactInputs<'_>) -> Report {
             title,
             items: b.items,
             warnings: b.warnings,
+            system: None,
         };
     };
     let (t, p, lighter) = order(inputs, mu_s, mu_a);
@@ -415,5 +416,6 @@ pub fn impact_report(inputs: &ImpactInputs<'_>) -> Report {
         title,
         items: b.items,
         warnings: b.warnings,
+        system: None,
     }
 }

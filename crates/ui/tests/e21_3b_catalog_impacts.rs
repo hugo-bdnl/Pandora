@@ -42,6 +42,7 @@ fn notice(id: u64) -> HostNoticeView {
             title,
             items: Vec::new(),
             warnings: Vec::new(),
+            system: None,
         }),
         event: Some(EventId(id)),
     }

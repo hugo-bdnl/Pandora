@@ -592,6 +592,7 @@ fn merge_warnings(report: Option<Report>, warnings: Vec<&'static str>) -> Option
         title: MessageKey::from_static("event-report-massive"),
         items: Vec::new(),
         warnings: Vec::new(),
+        system: None,
     });
     report
         .warnings

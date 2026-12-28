@@ -9,6 +9,7 @@
 //! `creator`, les fonctions pures du créateur d'astres.
 #![forbid(unsafe_code)]
 
+pub mod bond_albedo;
 pub mod bounds;
 pub mod builtin;
 pub mod categories;
@@ -16,5 +17,6 @@ pub mod creator;
 pub mod events;
 pub mod impact;
 pub mod stellar;
+pub mod system_report;
 
 pub use builtin::builtin;

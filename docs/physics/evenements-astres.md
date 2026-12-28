@@ -1,6 +1,6 @@
 # Fin d'une étoile, rupture par marée, visiteurs, rapport de système, avance longue (E2.2a)
 
-_Version : 2026-12-24. Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
+_Version : 2026-12-24, § 4 précisé le 2026-12-28 (groupes d'étoiles, étoile seule, plus aucune étoile). Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
 Exigences EF-38, 39, 56, 63 à 66 ; décisions D177 à D184 ; [ADR-0033](../adr/0033-temps-au-dela-de-2076-avance-et-bond.md). Options écartées : [options-e2.2.md](options-e2.2.md)._
 
 Hors de ce fichier (E2.2b) : âge et vieillissement d'une étoile, vent, bond. Une valeur marquée **convention** est un choix de Pandora, sans loi
@@ -401,25 +401,80 @@ Relecture depuis l'état absolu, 20 000 tirages, centre à ~10⁹ m de l'origine
 `i` est lié à une étoile si `ε_i(G) < 0` pour au moins un `G`. L'étoile hôte montrée suit les règles « autour de quoi tourne un corps »
 ([creation-astres.md § 6](creation-astres.md#6-avertissements-de-stabilité)). Une lune hérite du sort de sa planète tant que son énergie planétocentrique est négative.
 
+**Groupes `G`.** Le verdict « lié » dépend de cette liste, donc elle est fixée ici (convention). Pour un astre `i`, on part de toutes les étoiles et tous les restes de la région sauf `i`, chacun formant un groupe :
+
+1. Pour chaque couple de groupes `A`, `B` : `ε_AB = ½|v_A − v_B|² − (μ_A + μ_B)/|r_A − r_B|`, entre barycentres. Couple lié si `ε_AB < 0` ; `a_AB = −(μ_A + μ_B)/(2 ε_AB)`.
+2. Réunir le couple lié de plus petit `a_AB`. Le nouveau groupe s'ajoute à la liste ; `A` et `B` y restent, mais ne servent plus aux réunions suivantes.
+3. Recommencer jusqu'à ce qu'aucun couple ne soit lié. `n` étoiles donnent `n` à `2n − 1` groupes. Deux étoiles liées une à une mais jamais réunies ne forment pas un groupe.
+
+- Pourquoi `a` et pas `ε` : une étoile lourde et lointaine donne un `ε` plus bas qu'une paire serrée légère. `a_AB ≥ |r_A − r_B|/2` : une paire serrée passe donc avant un compagnon lointain.
+- Égalité exacte de `a_AB` : comparer les listes `(−μ, x, y, z, v_x, v_y, v_z)` des membres des deux groupes, triées, dans l'ordre lexicographique ; la plus petite d'abord. Sommes des barycentres faites dans ce même ordre. Aucun identifiant n'intervient.
+
+**Étoiles.**
+
+- **Paire qui se défait** : les deux étoiles sont « libérées », y compris celle qui n'a pas explosé. `ε` est le même vu de chacune : `½v² − (μ₁ + μ₂)/r`.
+- Une étoile n'est « libérée » que si elle n'est plus liée **et** s'il reste au moins une de ses anciennes compagnes (les étoiles réunies avec elle, directement ou non, dans l'arbre de toutes les étoiles à `t_e⁻`). Sinon elle est « présente, sans compagne », sans `v∞` :
+  compagne supprimée, absorbée ou **détruite sans reste**. Une étoile étrangère au groupe n'y change rien.
+- **`v∞` de deux étoiles séparées** : donnée pour **chacune**, face à l'autre ; même valeur, même distance. Plus de deux étoiles : face au groupe de plus petit `ε`, pris parmi ceux qui contiennent une ancienne compagne. La règle « le corps le plus lourd n'a pas d'orbite à montrer »
+  ne vaut que s'il est lié ou seul.
+- **Fusion de deux étoiles** : elle déclenche un rapport, comme une étoile supprimée. L'étoile perdue est « absorbée » (priorité 1), l'autre « présente ». Le texte dit « fusion », jamais « supprimée ».
+
+**Plus aucune étoile** (dernière étoile supprimée, détruite sans reste ou absorbée) : une planète est « libérée ». Après :
+
+- distance et orbite : « — » ; température : « non calculée » ;
+- vitesse : `v = |v_i(t_e⁺) − v_G(t_e⁻)|`, `G` étant son hôte d'avant, dite « vitesse par rapport à l'étoile disparue ». C'est la limite de `v∞` quand la masse du reste tend vers 0. Elle ignore l'attraction entre planètes. Elle est donnée aussi pour la planète devenue le corps le plus lourd ;
+- lunes encore liées : orbite autour de leur planète, « libérée avec sa planète » ;
+- rapport à la demande : pas de vitesse, car l'étoile a pu disparaître longtemps après `t_e⁻`.
+
+**À la demande** : `t_e⁻` est le départ de la partie (ou le dernier chargement), `t_e⁺` l'instant affiché. « Lié » a le même sens : lié à un groupe d'étoiles, une lune suivant sa planète. Une lune liée à sa planète seule n'est donc « liée » que si la planète l'est.
+
+**Signe** : si `ε ≥ 0`, montrer `v∞`, jamais une ellipse ; si `ε < 0` et que l'orbite à deux corps autour du barycentre n'est pas une ellipse (groupe large, énergie proche de 0), « orbite non calculée », jamais `v∞`.
+
 | Priorité | Verdict | Définition |
 |---|---|---|
 | 1 | Absorbé | Une fusion enregistrée à `t_e` dont il n'est pas le survivant |
 | 2 | Détruit | Étoile sans reste (§ 1.1) |
 | 3 | Supprimé | Retiré par l'utilisateur |
 | 4 | Rompu | Devenu amas (§ 2), par marée ou sur ordre |
-| 5 | Libéré | Lié à une étoile à `t_e⁻`, à aucune à `t_e⁺` |
+| 5 | Libéré | Lié à une étoile à `t_e⁻`, à aucune à `t_e⁺` (étoile : voir « Étoiles » ci-dessus) |
 | 6 | Présent | Tous les autres |
 
 - « Rompu » se cumule : « rompu et libéré ». Une lune encore liée à une planète libérée : « libérée avec sa planète ». Une lune qui quitte sa planète mais reste liée à l'étoile :
   « présente, tourne maintenant autour de l'étoile ». Un corps déjà non lié avant : « présent, déjà non lié ».
 - Étoile devenue étoile à neutrons ou trou noir : « présente », avec sa nouvelle nature.
 - **Avant et après** : distance à l'hôte ; `a`, `e`, `i` (sur l'écliptique J2000), `P`, `q` osculateurs, `μ` = hôte + corps ; ou `v∞ = √(2ε)` si non lié ; température d'équilibre
-  ([§ 3](creation-astres.md#3-température-déquilibre)), « non calculée » sans étoile lumineuse. Après une supernova, elle suit la luminosité du reste, « estimation ».
+  ([§ 3](creation-astres.md#3-température-déquilibre) ; albédos des corps réels : [§ 3.1](creation-astres.md#31-albédos-de-bond-des-corps-réels-rapport-de-système-ef-66), « non disponible » hors de la table), « non calculée » sans étoile lumineuse. Après une supernova, elle suit la luminosité du reste, « estimation ».
 - Hôte non identique avant et après : montrer les deux noms, ne pas soustraire les éléments.
 - Astéroïdes, comètes : comptes par verdict seulement.
 - Étoile compagne : un verdict comme les autres astres, lié si `ε < 0` face aux autres étoiles.
 
 Cas : ceux du § 1.6, un présent, un libéré avec `v∞`. Deux étoiles : planète autour de A, supernova de B : « présent » si `ε_A < 0`, même si la paire se défait.
+
+Cas chiffrés (`tools/physics-lab/e22_system_report.py`, 40 chiffres). `(GM)☉ᴺ` par M☉, `z = v_z = 0`, vitesses en m/s ; les verdicts doivent rester les mêmes pour tout ordre des identifiants.
+
+**Triple hiérarchique**, 1 + 1 M☉ à 0,1 au, 2 M☉ à 20 au, planète `P` de `GM` = 3,986004 × 10¹⁴ :
+
+| Astre | x, y | v_x, v_y |
+|---|---|---|
+| A1 (1 M☉) | −9,95 au, 0 | 0 ; 59 940,53605804 |
+| A2 (1 M☉) | −10,05 au, 0 | 0 ; −73 260,65518204 |
+| C (2 M☉) | 10 au, 0 | 0 ; 6 660,059562004 |
+| P | 0, 200 au | −4 000 ; 0 |
+
+Groupes vus de `P` : A1, A2, C, A1A2, A1A2C. `a` de A1–A2 : 0,1 au ; A1–C et A2–C ne sont **pas** liées deux à deux.
+`ε_P` (m²/s²) : A1 1,800003757893 × 10⁹ ; A2 2,687131735759 × 10⁹ ; C 2,131797305456 × 10⁷ ; A1A2 2,131797332869 × 10⁷ ; **A1A2C −9,720433680415 × 10⁶**.
+`P` : « présente », hôte A1A2C, `a` = 2,724384439035 × 10¹³ m, `e` = 0,0982141. Étoile C : liée à A1A2, `ε` = −8,871389566 × 10⁷.
+
+**Paire défaite**, 20 + 10 M☉ à 1 au, circulaire ; A devient un reste de 1,4 M☉ sans impulsion. À `t_e⁺` B est la plus lourde :
+
+| Astre | M☉ | x | v_y |
+|---|---|---|---|
+| A | 1,4 | −1/3 au | −54 379,15861151 |
+| B | 10 | 2/3 au | 108 758,3172230 |
+
+A et B « libérées » ; `ε` = 3,193660322600 × 10⁹ m²/s², `v∞` = 79 920,71474405 m/s, distance 1 au, pour les deux.
+
+**Étoile détruite sans reste** : planète en orbite circulaire à 1 au de 1 M☉, masse négligée : « libérée », 29 784,69182968 m/s par rapport à l'étoile disparue.
 
 ## 5. Avance longue
 

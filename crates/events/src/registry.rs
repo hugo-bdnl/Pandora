@@ -9,6 +9,7 @@ use crate::aim::AimQuery;
 use crate::change::EventOutcome;
 use crate::envelope::EventKind;
 use crate::error::EventError;
+use crate::system::{SystemMarks, SystemReporter};
 
 pub struct EventContext<'a> {
     pub t_tdb_s: f64,
@@ -90,6 +91,12 @@ pub trait EventType: Send + Sync {
     /// identifiant d'un ajout planifié serait réattribué à une saisie ultérieure. OBLIGATOIRE, sans défaut : un type
     /// tiers qui crée des objets ne peut pas l'oublier ; un type qui n'en crée pas répond `Vec::new()`.
     fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64>;
+    /// Ce que l'événement fait aux astres, pour le rapport de système (EF-66). Pur, lu à `t_e` avant application.
+    /// Défaut : rien.
+    fn system_marks(&self, payload: &serde_json::Value, ctx: &EventContext<'_>) -> SystemMarks {
+        let _ = (payload, ctx);
+        SystemMarks::default()
+    }
     /// `RegionId` des régions que la charge utile crée (ADR-0030 point 2). Défaut : aucune.
     fn created_region_ids(&self, payload: &serde_json::Value) -> Vec<u32> {
         let _ = payload;
@@ -119,6 +126,7 @@ pub trait EventType: Send + Sync {
 #[derive(Default)]
 pub struct EventRegistry {
     types: BTreeMap<EventKind, Arc<dyn EventType>>,
+    system_reporter: Option<Arc<dyn SystemReporter>>,
 }
 
 impl EventRegistry {
@@ -134,6 +142,16 @@ impl EventRegistry {
         }
         self.types.insert(kind, t);
         Ok(self)
+    }
+
+    /// Calcul du rapport de système ; sans lui, aucun rapport.
+    pub fn with_system_reporter(mut self, reporter: Arc<dyn SystemReporter>) -> Self {
+        self.system_reporter = Some(reporter);
+        self
+    }
+
+    pub fn system_reporter(&self) -> Option<&Arc<dyn SystemReporter>> {
+        self.system_reporter.as_ref()
     }
 
     pub fn get(&self, k: &EventKind) -> Option<&dyn EventType> {

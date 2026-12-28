@@ -160,6 +160,7 @@ impl EventType for TidalWarning {
                 ),
             ],
             warnings: vec![MessageKey::from_static(MENTION)],
+            system: None,
         };
         Ok(EventOutcome {
             changes: Vec::new(),

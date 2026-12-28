@@ -61,6 +61,7 @@ fn report(title: &'static str, warnings: &[&'static str]) -> Report {
             .iter()
             .map(|k| MessageKey::from_static(k))
             .collect(),
+        system: None,
     }
 }
 
