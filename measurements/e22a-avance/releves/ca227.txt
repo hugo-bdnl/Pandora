@@ -1,0 +1,9 @@
+
+running 1 test
+test ca227_a_game_saved_in_12000_continues_bit_for_bit has been running for over 60 seconds
+CA-227 : hachages égaux en 12 001, 10000 astéroïdes
+test ca227_a_game_saved_in_12000_continues_bit_for_bit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 186.48s
+
+RELEVE ca227 : code 0, durée totale 186.5 s, pic de mémoire vive 0.376 Go, charge des autres avant 3.8 %, pendant 4.0 % (pire fenêtre de 5 s : 9.4 %), 12 fils matériels, 2026-12-28 14:34

@@ -1,0 +1,68 @@
+
+running 1 test
+CA-225 départ 1976 + 600 ans : avance en 10.7 s
+CA-225 (a) départ 1976 + 600 ans, corps 199 : 37.2 km (seuil 1000)
+CA-225 (a) départ 1976 + 600 ans, corps 299 : 41.2 km (seuil 1000)
+CA-225 (a) départ 1976 + 600 ans, corps 399 : 74.3 km (seuil 1000)
+CA-225 (a) départ 1976 + 600 ans, corps 4 : 164.4 km (seuil 1000)
+CA-225 (a) départ 1976 + 600 ans, corps 5 : 325.8 km (seuil 2500)
+CA-225 (a) départ 1976 + 600 ans, corps 6 : 162.9 km (seuil 2500)
+CA-225 (a) départ 1976 + 600 ans, corps 7 : 1015.3 km (seuil 2500)
+CA-225 (a) départ 1976 + 600 ans, corps 8 : 7411.3 km (seuil 15000)
+CA-225 (a) départ 1976 + 600 ans, corps 9 : 12928.3 km (seuil 25000)
+CA-225 (a) départ 1976 + 600 ans, corps 301 : 2930.1 km (seuil 5000)
+CA-225 (b) départ 1976 + 600 ans : 0.571 km/an, Soleil moins barycentre 0.56 km
+CA-225 départ 1976 + 1000 ans : avance en 7.2 s
+CA-225 (a) départ 1976 + 1000 ans, corps 199 : 16.8 km (seuil 1500)
+CA-225 (a) départ 1976 + 1000 ans, corps 299 : 107.6 km (seuil 1500)
+CA-225 (a) départ 1976 + 1000 ans, corps 399 : 27.7 km (seuil 1500)
+CA-225 (a) départ 1976 + 1000 ans, corps 4 : 116.5 km (seuil 1500)
+CA-225 (a) départ 1976 + 1000 ans, corps 5 : 539.4 km (seuil 3500)
+CA-225 (a) départ 1976 + 1000 ans, corps 6 : 213.2 km (seuil 3500)
+CA-225 (a) départ 1976 + 1000 ans, corps 7 : 1626.8 km (seuil 3500)
+CA-225 (a) départ 1976 + 1000 ans, corps 8 : 11516.3 km (seuil 25000)
+CA-225 (a) départ 1976 + 1000 ans, corps 9 : 6957.5 km (seuil 35000)
+CA-225 (a) départ 1976 + 1000 ans, corps 301 : 6207.6 km (seuil 10000)
+CA-225 (b) départ 1976 + 1000 ans : 0.676 km/an, Soleil moins barycentre 1.06 km
+test ca225_the_product_advance_stays_within_tol_97_of_de441 has been running for over 60 seconds
+CA-225 départ 1976 + 8000 ans : avance en 125.1 s
+CA-225 (a) départ 1976 + 8000 ans, corps 199 : 9161.5 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 299 : 6447.4 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 399 : 6382.5 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 4 : 3175.5 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 5 : 2262.3 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 6 : 698.1 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 7 : 9780.0 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 8 : 18368.8 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 9 : 377067.5 km (seuil inf)
+CA-225 (a) départ 1976 + 8000 ans, corps 301 : 170350.0 km (seuil inf)
+CA-225 (b) départ 1976 + 8000 ans : 0.601 km/an, Soleil moins barycentre 2.22 km
+CA-225 départ 2026 + 600 ans : avance en 10.8 s
+CA-225 (a) départ 2026 + 600 ans, corps 199 : 10.3 km (seuil 1000)
+CA-225 (a) départ 2026 + 600 ans, corps 299 : 48.8 km (seuil 1000)
+CA-225 (a) départ 2026 + 600 ans, corps 399 : 9.5 km (seuil 1000)
+CA-225 (a) départ 2026 + 600 ans, corps 4 : 62.2 km (seuil 1000)
+CA-225 (a) départ 2026 + 600 ans, corps 5 : 536.4 km (seuil 2500)
+CA-225 (a) départ 2026 + 600 ans, corps 6 : 51.2 km (seuil 2500)
+CA-225 (a) départ 2026 + 600 ans, corps 7 : 817.6 km (seuil 2500)
+CA-225 (a) départ 2026 + 600 ans, corps 8 : 7073.5 km (seuil 15000)
+CA-225 (a) départ 2026 + 600 ans, corps 9 : 9267.6 km (seuil 25000)
+CA-225 (a) départ 2026 + 600 ans, corps 301 : 3246.3 km (seuil 5000)
+CA-225 (b) départ 2026 + 600 ans : 0.490 km/an, Soleil moins barycentre 0.59 km
+CA-225 départ 2026 + 1000 ans : avance en 7.3 s
+CA-225 (a) départ 2026 + 1000 ans, corps 199 : 25.0 km (seuil 1500)
+CA-225 (a) départ 2026 + 1000 ans, corps 299 : 122.0 km (seuil 1500)
+CA-225 (a) départ 2026 + 1000 ans, corps 399 : 175.1 km (seuil 1500)
+CA-225 (a) départ 2026 + 1000 ans, corps 4 : 82.1 km (seuil 1500)
+CA-225 (a) départ 2026 + 1000 ans, corps 5 : 837.4 km (seuil 3500)
+CA-225 (a) départ 2026 + 1000 ans, corps 6 : 104.6 km (seuil 3500)
+CA-225 (a) départ 2026 + 1000 ans, corps 7 : 1089.9 km (seuil 3500)
+CA-225 (a) départ 2026 + 1000 ans, corps 8 : 12216.1 km (seuil 25000)
+CA-225 (a) départ 2026 + 1000 ans, corps 9 : 17447.9 km (seuil 35000)
+CA-225 (a) départ 2026 + 1000 ans, corps 301 : 6154.6 km (seuil 10000)
+CA-225 (b) départ 2026 + 1000 ans : 0.603 km/an, Soleil moins barycentre 1.50 km
+test ca225_the_product_advance_stays_within_tol_97_of_de441 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 167.06s
+
+RELEVE ca225-produit : code 0, durée totale 167.3 s, pic de mémoire vive 0.168 Go, charge des autres avant 4.1 %, pendant 3.9 % (pire fenêtre de 5 s : 8.6 %), 12 fils matériels, 2026-12-28 14:36

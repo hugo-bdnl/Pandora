@@ -1,0 +1,10 @@
+
+running 1 test
+test ca226_ten_thousand_years_by_the_host has been running for over 60 seconds
+CA-226 10000 ans, 6 fils, 10000 astéroïdes : annoncé 174.5 s, mesuré 177.7 s, rapport 1.02, pic 120696832 octets
+CA-226 10000 ans, 1 fils, 10000 astéroïdes : annoncé 179.6 s, mesuré 178.2 s, rapport 0.99, pic 120696832 octets
+test ca226_ten_thousand_years_by_the_host ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 363.94s
+
+RELEVE ca226-10000 : code 0, durée totale 364.1 s, pic de mémoire vive 0.121 Go, charge des autres avant 4.4 %, pendant 4.3 % (pire fenêtre de 5 s : 11.1 %), 12 fils matériels, 2026-12-28 14:22

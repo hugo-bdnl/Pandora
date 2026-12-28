@@ -1,0 +1,21 @@
+
+running 1 test
+test ca226_ten_thousand_years_by_the_host has been running for over 60 seconds
+CA-226 10000 ans, 6 fils, 10000 astéroïdes : annoncé 175.2 s, mesuré 177.7 s, rapport 1.01, pic 170299392 octets
+CA-226 10000 ans, 1 fils, 10000 astéroïdes : annoncé 173.4 s, mesuré 178.1 s, rapport 1.03, pic 170299392 octets
+
+thread 'ca226_ten_thousand_years_by_the_host' (8664) panicked at crates\world\tests\e22a_recette.rs:362:5:
+assertion `left == right` failed: mêmes bits à 1 et 6 fils
+  left: [169, 50, 19, 37, 26, 155, 68, 173, 104, 36, 230, 255, 211, 97, 241, 55, 124, 130, 132, 6, 254, 188, 227, 55, 43, 50, 72, 94, 232, 203, 237, 216]
+ right: [67, 179, 104, 222, 219, 151, 153, 218, 121, 92, 80, 89, 58, 194, 249, 1, 16, 19, 220, 88, 15, 217, 50, 83, 157, 13, 211, 252, 157, 91, 99, 254]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ca226_ten_thousand_years_by_the_host ... FAILED
+
+failures:
+
+failures:
+    ca226_ten_thousand_years_by_the_host
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 364.30s
+
+RELEVE ca226-10000 : code 101, durée totale 364.3 s, pic de mémoire vive 0.170 Go, charge des autres avant 4.0 %, pendant 3.9 % (pire fenêtre de 5 s : 10.2 %), 12 fils matériels, 2026-12-28 14:12

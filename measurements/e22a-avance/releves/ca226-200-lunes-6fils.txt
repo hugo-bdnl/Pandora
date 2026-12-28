@@ -1,0 +1,9 @@
+
+running 1 test
+test ca226_the_announced_wait_for_two_hundred_years_with_moons has been running for over 60 seconds
+CA-226 200 ans, lunes suivies true, 6 fils, 10000 astéroïdes : annoncé [58.3, 59.0, 59.0] s, mesuré 63.0 s, pic 154247168 octets
+test ca226_the_announced_wait_for_two_hundred_years_with_moons ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 66.88s
+
+RELEVE ca226-200-lunes-6fils : code 0, durée totale 67.1 s, pic de mémoire vive 0.154 Go, charge des autres avant 4.4 %, pendant 4.2 % (pire fenêtre de 5 s : 8.3 %), 12 fils matériels, 2026-12-28 14:27

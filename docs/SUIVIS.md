@@ -318,3 +318,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 5b d'E2.1 : primaire d'un système isolé double supprimé alors que la seconde étoile reste : `primary = None`, la fiche des planètes perd distance et vitesse. Désigner l'étoile restante (E3.1).
 - **Fiche après une avance (lot A1.5 d'E2.2a)** : si une lune est modifiée, la fiche de ses voisines peut dire « orbite gardée » alors que le moteur les suit ; après suppression d'un corps d'un système isolé, TX-35 s'affiche à tort (`ui-dev`).
 - **Notice d'une avance (lot A1.5 d'E2.2a)** : l'arrêt affiche aussi « Événement 1 appliqué », inutile pour l'utilisateur (`ui-dev`).
+- **Attente d'une avance (lot A1.6 d'E2.2a, R51)** : 178 s pour 10 000 ans dans le produit contre 86 s au noyau seul ; le coût du monde n'a pas été profilé (`physics-dev`).
+- **Taille d'une partie de l'an 12 000 (lot A1.6)** : 7,9 Mo mesurés, 1 à 2 Mo estimés par l'ADR-0033 § 5 ; sous la limite.

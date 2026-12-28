@@ -1,0 +1,97 @@
+source;depart;annees;grandeur;mesure;seuil;verdict
+produit;1976;600;199;37.199;1000;PASS
+produit;2026;600;199;10.250;1000;PASS
+produit;1976;1000;199;16.837;1500;PASS
+produit;2026;1000;199;24.970;1500;PASS
+produit;1976;8000;199;9161.520;;information
+produit;1976;600;299;41.188;1000;PASS
+produit;2026;600;299;48.754;1000;PASS
+produit;1976;1000;299;107.635;1500;PASS
+produit;2026;1000;299;121.974;1500;PASS
+produit;1976;8000;299;6447.350;;information
+produit;1976;600;399;74.313;1000;PASS
+produit;2026;600;399;9.469;1000;PASS
+produit;1976;1000;399;27.690;1500;PASS
+produit;2026;1000;399;175.125;1500;PASS
+produit;1976;8000;399;6382.470;;information
+produit;1976;600;301;2930.104;5000;PASS
+produit;2026;600;301;3246.278;5000;PASS
+produit;1976;1000;301;6207.649;10000;PASS
+produit;2026;1000;301;6154.649;10000;PASS
+produit;1976;8000;301;170350.037;;information
+produit;1976;600;4;164.437;1000;PASS
+produit;2026;600;4;62.248;1000;PASS
+produit;1976;1000;4;116.540;1500;PASS
+produit;2026;1000;4;82.133;1500;PASS
+produit;1976;8000;4;3175.482;;information
+produit;1976;600;5;325.783;2500;PASS
+produit;2026;600;5;536.387;2500;PASS
+produit;1976;1000;5;539.447;3500;PASS
+produit;2026;1000;5;837.428;3500;PASS
+produit;1976;8000;5;2262.348;;information
+produit;1976;600;6;162.867;2500;PASS
+produit;2026;600;6;51.195;2500;PASS
+produit;1976;1000;6;213.234;3500;PASS
+produit;2026;1000;6;104.551;3500;PASS
+produit;1976;8000;6;698.136;;information
+produit;1976;600;7;1015.255;2500;PASS
+produit;2026;600;7;817.610;2500;PASS
+produit;1976;1000;7;1626.848;3500;PASS
+produit;2026;1000;7;1089.941;3500;PASS
+produit;1976;8000;7;9779.968;;information
+produit;1976;600;8;7411.342;15000;PASS
+produit;2026;600;8;7073.490;15000;PASS
+produit;1976;1000;8;11516.321;25000;PASS
+produit;2026;1000;8;12216.080;25000;PASS
+produit;1976;8000;8;18368.760;;information
+produit;1976;600;9;12928.275;25000;PASS
+produit;2026;600;9;9267.577;25000;PASS
+produit;1976;1000;9;6957.452;35000;PASS
+produit;2026;1000;9;17447.875;35000;PASS
+produit;1976;8000;9;377067.502;;information
+produit;1976;600;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);0.5709;0.8;PASS
+produit;2026;600;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);0.4895;0.8;PASS
+produit;1976;1000;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);0.6761;0.8;PASS
+produit;2026;1000;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);0.6032;0.8;PASS
+produit;1976;8000;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);0.6010;0.8;information
+produit;1976;600;Soleil moins barycentre, km (≤ 5);0.5630;5.0;PASS
+produit;2026;600;Soleil moins barycentre, km (≤ 5);0.5878;5.0;PASS
+produit;1976;1000;Soleil moins barycentre, km (≤ 5);1.0624;5.0;PASS
+produit;2026;1000;Soleil moins barycentre, km (≤ 5);1.4979;5.0;PASS
+produit;1976;8000;Soleil moins barycentre, km (≤ 5);2.2201;5.0;information
+banc;an -24;600;199;399.120;1000;PASS
+banc;an -24;1000;199;529.031;1500;PASS
+banc;an -24;10000;199;8764.628;40000;PASS
+banc;an -24;600;299;199.610;1000;PASS
+banc;an -24;1000;299;290.410;1500;PASS
+banc;an -24;10000;299;6070.037;40000;PASS
+banc;an -24;600;399;132.516;1000;PASS
+banc;an -24;1000;399;326.084;1500;PASS
+banc;an -24;10000;399;6279.521;40000;PASS
+banc;an -24;600;301;2910.872;5000;PASS
+banc;an -24;1000;301;6083.925;10000;PASS
+banc;an -24;10000;301;257706.499;;information
+banc;an -24;600;4;190.869;1000;PASS
+banc;an -24;1000;4;444.409;1500;PASS
+banc;an -24;10000;4;15999.051;40000;PASS
+banc;an -24;600;5;360.959;2500;PASS
+banc;an -24;1000;5;608.556;3500;PASS
+banc;an -24;10000;5;2574.987;25000;PASS
+banc;an -24;600;6;4.637;2500;PASS
+banc;an -24;1000;6;183.636;3500;PASS
+banc;an -24;10000;6;2865.850;25000;PASS
+banc;an -24;600;7;182.380;2500;PASS
+banc;an -24;1000;7;97.726;3500;PASS
+banc;an -24;10000;7;660.094;25000;PASS
+banc;an -24;600;8;7385.415;15000;PASS
+banc;an -24;1000;8;9471.252;25000;PASS
+banc;an -24;10000;8;18108.513;50000;PASS
+banc;an -24;600;9;8538.746;25000;PASS
+banc;an -24;1000;9;5726.844;35000;PASS
+banc;an -24;10000;9;407847.959;1300000;PASS
+banc;an -24;600;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);1.1270;1.4;PASS
+banc;an -24;1000;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);1.3504;1.4;PASS
+banc;an -24;10000;barycentre, km/an (≤ 0,8 ; départ an -24 ≤ 1,4);1.2405;1.4;PASS
+banc;an -24;600;Soleil moins barycentre, km (≤ 5);0.3535;5.0;PASS
+banc;an -24;1000;Soleil moins barycentre, km (≤ 5);0.4878;5.0;PASS
+banc;an -24;10000;Soleil moins barycentre, km (≤ 5);3.4257;5.0;PASS

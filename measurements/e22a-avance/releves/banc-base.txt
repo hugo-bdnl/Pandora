@@ -1,0 +1,9 @@
+
+running 1 test
+test e22_run_scene has been running for over 60 seconds
+E22 .cache/e22a/base.txt : 2862031 pas, 0 rejets, 85.0 s
+test e22_run_scene ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 85.00s
+
+RELEVE banc-base : code 0, durée totale 85.1 s, pic de mémoire vive 0.006 Go, charge des autres avant 6.8 %, pendant 3.7 % (pire fenêtre de 5 s : 7.3 %), 12 fils matériels, 2026-12-28 14:42

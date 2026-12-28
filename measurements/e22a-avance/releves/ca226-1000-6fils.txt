@@ -1,0 +1,8 @@
+
+running 1 test
+CA-226 1000 ans, lunes suivies false, 6 fils, 10000 astéroïdes : annoncé [17.8, 17.6, 17.5] s, mesuré 17.9 s, pic 120066048 octets
+test ca226_the_announced_wait_for_a_thousand_years ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 21.91s
+
+RELEVE ca226-1000-6fils : code 0, durée totale 22.0 s, pic de mémoire vive 0.120 Go, charge des autres avant 6.3 %, pendant 4.8 % (pire fenêtre de 5 s : 8.1 %), 12 fils matériels, 2026-12-28 14:26

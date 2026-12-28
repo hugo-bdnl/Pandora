@@ -51,7 +51,8 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
   `REF_PLANE='FRAME'` (paramètres exacts : [validation.md](validation.md#extraction-horizons)).
 - Le barycentre du **sous-système simulé** (14 corps) n'est pas exactement le SSB d'Horizons, qui inclut 343
   astéroïdes et des objets transneptuniens (Park et al. 2021). Mesuré le 2026-10-11 : vitesse du barycentre des
-  14 corps ≈ 1,7 × 10⁻⁵ m s⁻¹ par rapport au SSB, soit **~53 km par siècle**. On **ne recentre pas** l'état
+  14 corps ≈ 1,7 × 10⁻⁵ m s⁻¹ par rapport au SSB, soit **~53 km par siècle**. C'est la quantité de mouvement des
+  corps absents, Éris surtout, changée de signe ([mesure](../../measurements/e22a-avance/LECTURE.md)). On **ne recentre pas** l'état
   initial : EF-01 exige que l'état initial soit identique au JSON. Cette dérive est incluse dans les tolérances
   de [tolerances.md](tolerances.md).
 - Repère relatif à un corps (saisie EF-22, affichage) : translation pure, `r = r_bary − r_corps(t)`,

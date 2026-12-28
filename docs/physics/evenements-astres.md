@@ -425,7 +425,8 @@ Cas : ceux du § 1.6, un présent, un libéré avec `v∞`. Deux étoiles : plan
 
 ### 5.1 Erreur du modèle et paliers affichés
 Mesures : moteur contre DE441, départs 1976 et 2026, plus un départ en l'an −24 pour + 10 000 ans ([LECTURE.md](../../measurements/e22-entree/LECTURE.md)). Grandeur : position **relative au Soleil**.
-Le mouvement commun du système (≤ 0,8 km/an) est contrôlé à part, car il ne se voit pas.
+Le mouvement commun du système (≤ 0,8 km/an pour une partie, départs 1976 et 2026) est contrôlé à part, car il ne se voit pas. Il vient des corps de DE441 absents du moteur, surtout Éris :
+les corps simulés emportent leur quantité de mouvement, changée de signe ([mesure et prédiction](../../measurements/e22a-avance/LECTURE.md#origine-de-la-dérive-commune--les-corps-absents-du-moteur)).
 
 Erreur affichée (km), selon la durée depuis le **départ de la partie** ; entre deux colonnes, prendre celle de droite. Elle ne diminue donc jamais.
 
@@ -439,7 +440,7 @@ Erreur affichée (km), selon la durée depuis le **départ de la partie** ; entr
 | Lune | 500 | 2 000 | 10 000 | 50 000 | position non prédite |
 | Cérès, Pallas, Vesta | 1 000 | 10 000 | non vérifié | non vérifié | non vérifié |
 
-Chaque valeur est l'erreur maximale mesurée au palier, arrondie vers le haut. Pires mesures : Terre 31, 103, 326, 1 019, 6 825 km ; Lune 398, 1 418, 6 207, 33 622, 251 123 km.
+Chaque valeur est l'erreur maximale mesurée au palier, arrondie vers le haut. Pires mesures : Terre 31, 103, 326, 1 019, 6 889 km ; Lune 398, 1 418, 6 207, 33 691, 257 707 km (les deux dernières, Terre et Lune : moteur avec l'axe de la Terre après 2076, § 5.3).
 
 - Tant que la date reste dans 1976-2076 : affichage d'E2.1.
 - Durée au-delà de la dernière colonne (départ avant 2076, arrivée à la borne) : garder la dernière colonne.

@@ -12,7 +12,7 @@ metadata:
 - Moon geocentric 6 207 km (+1000), 33 622 (+3000), ~251 000 (+10 000). Mean longitude fit: c2 = 12.5-12.8 "/cy2 = missing tide
   (13 expected); linear ~200 "/cy NOT identified. True-longitude fits are polluted by e/varpi: fit the MEAN longitude.
 - Barycentric errors of Sun + inner planets = common drift of the simulated bodies' barycentre (0.61 km/yr), invisible on screen;
-  heliocentric error is 17-117 km at +1000. Probable cause TNOs, NOT tested. Shape of Earth's orbit: use the EMB.
+  heliocentric error is 17-117 km at +1000. Cause proven 2026-12-28: missing TNOs, see [[e22a-common-drift]]. Shape of Earth's orbit: use the EMB.
 - Ceres/Pallas error = 13 missing asteroids (10 900 -> 551 km at +500). Neptune/Pluto (129 000 km at +3000) unexplained.
 - Integrator (eps 1e-9 vs 1e-10): 1.2 km Moon, 0.17 km planets at +10 000. Cost 8 s/kyr without moons, 362 s (1 thread) / 202 s
   (5 threads) with 12 moons; the global never reads the moons, so accuracy needs no moon run.

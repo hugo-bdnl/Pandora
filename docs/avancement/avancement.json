@@ -3,16 +3,16 @@
   "ici": ["E2", "E2.2", "A1 Avancer jusqu'en 12 077"],
   "maintenant": "E2.2 est en développement : avancer de milliers d'années, faire exploser une étoile, déchirer une planète.",
   "prochain": [
-    "Vérifier l'avance de 10 000 ans : précision, mémoire, durée et sauvegarde",
+    "Un dernier essai : l'ancienne version doit refuser proprement une partie de l'an 12 000",
     "Puis rapport de système, planètes déchirées et supernova"
   ],
-  "attente": [],
+  "attente": ["Ton accord pour piloter l'écran environ 5 minutes (dernier essai de l'avance)"],
   "journal": [
+    { "date": "2026-12-28", "texte": "Avance de 10 000 ans vérifiée : environ 3 minutes d'attente, positions proches de celles de la NASA, sauvegarde exacte" },
     { "date": "2026-12-28", "texte": "Le bouton « Avancer… » fonctionne : durée ou date, attente estimée, arrêt en route et précision affichée" },
     { "date": "2026-12-28", "texte": "Le moteur avance de 10 000 ans en quelques minutes : planètes calculées, lunes gardées sur leur orbite" },
     { "date": "2026-12-27", "texte": "Le moteur sait avancer de 100 ans d'un coup, avec le même résultat qu'à vitesse normale" },
-    { "date": "2026-12-27", "texte": "Pandora sait calculer jusqu'en l'an 12 077, avec le bon axe de la Terre" },
-    { "date": "2026-12-27", "texte": "Physique des effets visuels vérifiée : impacts, planètes détruites et supernovas à l'écran" }
+    { "date": "2026-12-27", "texte": "Pandora sait calculer jusqu'en l'an 12 077, avec le bon axe de la Terre" }
     ],
   "etapes": [
     {
