@@ -156,6 +156,9 @@ pub fn show(
                     ui.separator();
                     match state.tab {
                         Tab::Create => {
+                            if crate::advance::locked(ui.ctx()) {
+                                ui.disable();
+                            }
                             ui.label(catalog.tr(keys::EVENTS_CREATE_PICK, &[]));
                             event_form::chooser(ui, catalog);
                             Vec::new()

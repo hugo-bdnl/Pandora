@@ -316,3 +316,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 3b d'E2.1 : les 64 notices gardées par `app` (`push_notices`) reçoivent encore les rapports d'impact des astéroïdes du catalogue, masqués au bandeau ; une étoile dans la ceinture peut donc chasser un avertissement ancien. Évincer ces rapports d'abord.
 - Lot 5b d'E2.1 : deux systèmes isolés datés dans le futur (Alpha à +1 an, Beta à +2 ans) : l'évaluation ne voit pas Alpha et propose la même direction ; Beta est ignorée à sa date. Le dire dans le formulaire.
 - Lot 5b d'E2.1 : primaire d'un système isolé double supprimé alors que la seconde étoile reste : `primary = None`, la fiche des planètes perd distance et vitesse. Désigner l'étoile restante (E3.1).
+- **Fiche après une avance (lot A1.5 d'E2.2a)** : si une lune est modifiée, la fiche de ses voisines peut dire « orbite gardée » alors que le moteur les suit ; après suppression d'un corps d'un système isolé, TX-35 s'affiche à tort (`ui-dev`).
+- **Notice d'une avance (lot A1.5 d'E2.2a)** : l'arrêt affiche aussi « Événement 1 appliqué », inutile pour l'utilisateur (`ui-dev`).

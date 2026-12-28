@@ -20,6 +20,15 @@ pub enum UiCommand {
     /// Saut confirmé (D57) : journal et objets ajoutés abandonnés (A-4).
     JumpUtcConfirmed(String),
     Rewind(f64),
+    /// Avance jusqu'à `t_tdb_s` (A1.5) ; `follow_moons` ne vaut qu'au-delà de 100 ans.
+    Advance {
+        t_tdb_s: f64,
+        follow_moons: bool,
+    },
+    /// Retour au départ d'une avance (TX-31) : un retour arrière, jamais un saut vers le vrai ciel.
+    ReturnTo(f64),
+    /// « Arrêter ici ».
+    StopAdvance,
     Submit {
         kind: String,
         epoch_tdb_s: f64,

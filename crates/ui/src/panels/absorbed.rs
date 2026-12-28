@@ -64,6 +64,7 @@ impl Absorbed {
                 event: self.last,
             }),
             goto: None,
+            advance: Vec::new(),
         }
     }
 }

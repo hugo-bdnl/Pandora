@@ -18,11 +18,13 @@ use pandora_i18n::keys::{ui, world};
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{EventId, ObjectId, Selection};
 
+use crate::advance::tx29;
 use crate::command::UiCommand;
 use crate::event_index::{EventIndex, MoonEvent, MoonEventKind, Pair};
 use crate::format::{shown_date, translate_if_known, utc_text};
 use crate::names::{is_moon, shown_name};
 use crate::panels::absorbed::{self, Absorbed};
+use crate::panels::event_form::{FormRequest, request_open};
 use crate::panels::events::{self, journal};
 use crate::panels::impact_report;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
@@ -129,6 +131,51 @@ impl GotoOffer {
     }
 }
 
+/// Bouton d'une ligne liée à l'avance (TX-24, TX-31) : des commandes, puis le formulaire « Avancer… ».
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdvanceOffer {
+    pub label: String,
+    pub commands: Vec<UiCommand>,
+    /// `Some(t)` : ouvre le formulaire prérempli sur `t`.
+    pub open: Option<f64>,
+}
+
+/// Date demandée portée par TX-24.
+const ADVANCE_ARG: &str = "advance_tdb_s";
+/// Arguments ajoutés par `app` à `world-advance-inside` : départ de l'avance et date refusée.
+pub const INSIDE_START_ARG: &str = "inside_start_tdb_s";
+pub const INSIDE_TARGET_ARG: &str = "inside_target_tdb_s";
+
+fn advance_offers(notice: &HostNoticeView, catalog: &Catalog) -> Vec<AdvanceOffer> {
+    let instant = |name: &str| {
+        let (_, value) = notice.args.iter().find(|(n, _)| n == name)?;
+        value.parse::<f64>().ok().filter(|t| t.is_finite())
+    };
+    let offer = |key: &str, commands, open| AdvanceOffer {
+        label: catalog.tr(key, &[]),
+        commands,
+        open,
+    };
+    if notice.key.0 == ui::DATE_ADVANCE {
+        let open = instant(ADVANCE_ARG);
+        return open
+            .map(|t| offer(ui::ADVANCE_BUTTON, Vec::new(), Some(t)))
+            .into_iter()
+            .collect();
+    }
+    match (instant(INSIDE_START_ARG), instant(INSIDE_TARGET_ARG)) {
+        (Some(start), Some(target)) if notice.key.0 == world::ADVANCE_INSIDE => vec![
+            offer(ui::ADVANCE_RETURN, vec![UiCommand::ReturnTo(start)], None),
+            offer(
+                ui::ADVANCE_SHORTER,
+                vec![UiCommand::ReturnTo(start)],
+                Some(target),
+            ),
+        ],
+        _ => Vec::new(),
+    }
+}
+
 /// Une ligne du bandeau.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NoticeRow {
@@ -148,6 +195,8 @@ pub struct NoticeRow {
     pub report: Option<ReportOffer>,
     /// Accès direct à l'astre créé, tant qu'il existe.
     pub goto: Option<GotoOffer>,
+    /// Boutons de l'avance : la ligne montre alors son texte en entier, les boutons dessous.
+    pub advance: Vec<AdvanceOffer>,
 }
 
 /// Retire de `pool` la première entrée égale à `notice` ; vrai si elle existait.
@@ -180,6 +229,11 @@ fn is_refusal(notice: &HostNoticeView) -> bool {
     notice.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS && notice.severity == NoticeSeverity::Warning
 }
 
+/// Notice qui porte des boutons d'avance (TX-24, TX-31) : périmée dès que la partie change de date ou de monde.
+pub fn is_advance_offer(notice: &HostNoticeView) -> bool {
+    notice.key.0 == ui::DATE_ADVANCE || notice.key.0 == world::ADVANCE_INSIDE
+}
+
 /// Confirmations D57 en attente parmi `notices` : un autre saut ou retour arrière les rend obsolètes.
 pub fn pending_confirmations(notices: &[HostNoticeView]) -> Vec<HostNoticeView> {
     notices.iter().filter(|n| is_refusal(n)).cloned().collect()
@@ -198,6 +252,8 @@ pub fn retired_by(
             UiCommand::JumpUtc(_)
                 | UiCommand::JumpUtcConfirmed(_)
                 | UiCommand::Rewind(_)
+                | UiCommand::Advance { .. }
+                | UiCommand::ReturnTo(_)
                 | UiCommand::LoadGame
                 | UiCommand::ImportScenario
                 | UiCommand::PlayDemo
@@ -213,7 +269,7 @@ pub fn retired_by(
     visible_indices(notices, dismissed)
         .into_iter()
         .map(|i| &notices[i])
-        .filter(|n| pending.contains(n))
+        .filter(|n| pending.contains(n) || is_advance_offer(n))
         .cloned()
         .collect()
 }
@@ -350,6 +406,7 @@ fn plain_row(
         confirm,
         report: None,
         goto: None,
+        advance: advance_offers(notice, catalog),
     }
 }
 
@@ -479,6 +536,7 @@ fn group_row(
             event,
         }),
         goto: None,
+        advance: Vec::new(),
     }
 }
 
@@ -597,6 +655,7 @@ fn moon_row(group: &MoonGroup, view: &UiView<'_>, catalog: &Catalog) -> NoticeRo
         confirm: None,
         report: None,
         goto: None,
+        advance: Vec::new(),
     }
 }
 
@@ -726,6 +785,10 @@ pub fn show(ui: &mut egui::Ui, rows: &[NoticeRow], catalog: &Catalog) -> NoticeO
 }
 
 fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut NoticeOutput) {
+    if !row.advance.is_empty() {
+        show_advance_row(ui, row, catalog, out);
+        return;
+    }
     // Texte à gauche, tronqué par « … » si trop long (texte complet au survol) ; boutons à droite, toujours entiers.
     egui::Sides::new().shrink_left().show(
         ui,
@@ -752,7 +815,15 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
                 out.commands.extend(offer.commands());
             }
             if let Some(offer) = &row.confirm
-                && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
+                && tx29(
+                    ui.add_enabled(
+                        !crate::advance::locked(ui.ctx()),
+                        egui::Button::new(&offer.label),
+                    )
+                    .on_hover_text(&offer.hint),
+                    catalog,
+                )
+                .clicked()
             {
                 out.commands.push(offer.command.clone());
                 out.dismissed.extend(row.members.iter().cloned());
@@ -763,6 +834,33 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
         ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate())
             .on_hover_text(detail);
     }
+}
+
+/// TX-24 et TX-31 sont des questions : texte entier, boutons dessous, grisés pendant une avance.
+fn show_advance_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut NoticeOutput) {
+    ui.horizontal_wrapped(|ui| {
+        ui.colored_label(severity_color(&row.severity), &row.severity_label);
+        ui.label(&row.text);
+    });
+    ui.horizontal_wrapped(|ui| {
+        let locked = crate::advance::locked(ui.ctx());
+        for offer in &row.advance {
+            let button = ui.add_enabled(!locked, egui::Button::new(&offer.label));
+            if tx29(button, catalog).clicked() {
+                out.commands.extend(offer.commands.clone());
+                if let Some(t) = offer.open {
+                    request_open(ui.ctx(), FormRequest::Advance(Some(t)));
+                }
+                out.dismissed.extend(row.members.iter().cloned());
+            }
+        }
+        if ui
+            .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
+            .clicked()
+        {
+            out.dismissed.extend(row.members.iter().cloned());
+        }
+    });
 }
 
 #[cfg(test)]
@@ -788,6 +886,7 @@ mod clock_tests {
             confirm: None,
             report: None,
             goto: None,
+            advance: Vec::new(),
         }
     }
 

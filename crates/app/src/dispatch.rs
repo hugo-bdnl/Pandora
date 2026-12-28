@@ -248,6 +248,20 @@ pub fn dispatch(
             Err(notice) => notices.push(*notice),
         },
         UiCommand::Rewind(t) => log::warn!("Rewind ignoré : {t} n'est pas fini"),
+        // La date a été validée par le formulaire ; une avance non finie ou au-delà de la borne n'atteint pas l'hôte.
+        UiCommand::Advance { t_tdb_s, .. } if t_tdb_s > SIM_MAX_TDB_S => notices.push(sim_limit()),
+        UiCommand::Advance {
+            t_tdb_s,
+            follow_moons,
+        } if t_tdb_s.is_finite() => host.push(HostCommand::AdvanceTo {
+            t_tdb_s,
+            follow_moons,
+        }),
+        UiCommand::Advance { t_tdb_s, .. } => log::warn!("Advance ignoré : {t_tdb_s}"),
+        UiCommand::StopAdvance => host.push(HostCommand::StopAdvance),
+        // L'hôte seul juge : il refuse ce qui précède l'ancre, il ne repart jamais du vrai ciel.
+        UiCommand::ReturnTo(t) if t.is_finite() => host.push(HostCommand::Rewind(t)),
+        UiCommand::ReturnTo(t) => log::warn!("ReturnTo ignoré : {t} n'est pas fini"),
         // A-22 : une époque antérieure à la date présentée n'atteint jamais l'hôte (U3 : notice locale).
         UiCommand::Submit { epoch_tdb_s, .. }
             if epoch_tdb_s.is_finite() && epoch_tdb_s < time.present_tdb_s =>
@@ -342,6 +356,15 @@ mod tests {
                 .map(|(k, v)| (k.as_str(), v.as_str()))
                 .collect(),
         )
+    }
+
+    #[test]
+    fn ca223_returning_to_an_advance_start_never_becomes_a_jump() {
+        // Avant l'historique (partie chargée) : `Rewind` sauterait, `ReturnTo` reste un retour que l'hôte refusera.
+        let t = tdb("2000-01-01 00:00:00");
+        let d = run(&DispatchState::default(), UiCommand::ReturnTo(t));
+        assert_eq!(d.host, vec![HostCommand::Rewind(t)]);
+        assert!(d.notices.is_empty());
     }
 
     #[test]

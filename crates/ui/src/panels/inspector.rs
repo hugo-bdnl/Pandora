@@ -9,6 +9,7 @@ use pandora_model::{
     Selection, StateVector, keys,
 };
 
+use crate::advance::tx29;
 use crate::command::UiCommand;
 use crate::creator::BodyInfo;
 use crate::format::radius_text;
@@ -21,6 +22,7 @@ use crate::names::display_name;
 use crate::panels::event_form::{FormRequest, request_open};
 use crate::panels::events::journal::creation_key;
 use crate::panels::inspector_creator;
+use crate::panels::precision;
 use crate::planet_mass::PlanetMass;
 use crate::ui::UiView;
 
@@ -70,6 +72,8 @@ pub struct InspectorModel {
     pub modify_label: String,
     pub remove_label: String,
     pub aim_label: String,
+    /// Précision annoncée après 2076 (CA-224) ; vide jusque-là.
+    pub precision: Vec<String>,
     /// Limites du modèle et de l'éclairage (TX-11, TX-16).
     pub notes: Vec<String>,
 }
@@ -147,6 +151,9 @@ pub fn rows_with(
         .into_iter()
         .flatten()
         .collect(),
+        precision: state.map_or_else(Vec::new, |s| {
+            precision::lines(view, object, s.state_anchor_tdb_s, catalog)
+        }),
         notes: Vec::new(),
     };
     Some(inspector_creator::complete(model, view, object, body, &ctx))
@@ -601,17 +608,20 @@ pub(crate) fn badge_color(kind: BadgeKind) -> egui::Color32 {
 
 /// « Modifier… », « Supprimer… », « Viser ce corps… » : chacun dépose une demande d'ouverture du formulaire de l'objet
 /// (lot U3c ; `event_form::show` la lit). Aucune commande n'est émise ici.
-fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel) {
+fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel, catalog: &Catalog) {
     ui.horizontal_wrapped(|ui| {
+        if crate::advance::locked(ui.ctx()) {
+            ui.disable();
+        }
         if model.can_edit {
-            if ui.button(&model.modify_label).clicked() {
+            if tx29(ui.button(&model.modify_label), catalog).clicked() {
                 request_open(ui.ctx(), FormRequest::Modify(model.object));
             }
-            if ui.button(&model.remove_label).clicked() {
+            if tx29(ui.button(&model.remove_label), catalog).clicked() {
                 request_open(ui.ctx(), FormRequest::Remove(model.object));
             }
         }
-        if ui.button(&model.aim_label).clicked() {
+        if tx29(ui.button(&model.aim_label), catalog).clicked() {
             request_open(ui.ctx(), FormRequest::Aim(model.object));
         }
     });
@@ -624,13 +634,18 @@ const MIN_SCROLL_HEIGHT: f32 = 60.0;
 
 /// Dessine le panneau dans `max_height` points au plus ; rend `Select(None)` quand l'utilisateur clique « Fermer ». Les lignes
 /// défilent seules : les boutons restent sous elles, visibles quelle que soit la hauteur de la fenêtre.
-pub fn show(ui: &mut egui::Ui, model: &InspectorModel, max_height: f32) -> Vec<UiCommand> {
+pub fn show(
+    ui: &mut egui::Ui,
+    model: &InspectorModel,
+    max_height: f32,
+    catalog: &Catalog,
+) -> Vec<UiCommand> {
     egui::ScrollArea::vertical()
         .max_height((max_height - BUTTONS_BLOCK_HEIGHT).max(MIN_SCROLL_HEIGHT))
         .auto_shrink([false, true])
         .show(ui, |ui| rows_ui(ui, model));
     ui.separator();
-    event_buttons(ui, model);
+    event_buttons(ui, model, catalog);
     if ui.button(&model.close_label).clicked() {
         vec![UiCommand::Select(None)]
     } else {
@@ -655,6 +670,12 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
         });
     if let Some(note) = &model.approximate {
         ui.weak(note);
+    }
+    if !model.precision.is_empty() {
+        ui.separator();
+        for line in &model.precision {
+            ui.label(line);
+        }
     }
     ui.separator();
     for (index, row) in model.rows.iter().enumerate() {

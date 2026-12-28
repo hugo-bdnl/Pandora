@@ -5,9 +5,11 @@
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Catalog};
 
+use crate::advance::{AdvanceProgress, tx29, wait_text};
 use crate::command::UiCommand;
 use crate::format::{plain_number, shown_date};
-use crate::ui::UiView;
+use crate::panels::event_form::{FormRequest, request_open};
+use crate::ui::{UiView, UtcView};
 
 /// Dernière année des éphémérides : au-delà, le calendrier est prolongé (TX-37, ADR-0033 § 6).
 const LAST_REAL_SKY_YEAR: i32 = 2076;
@@ -111,6 +113,43 @@ pub struct TimeModel {
     pub progress: Option<ProgressBar>,
     /// TX-21 : vitesse réelle, seulement quand le calcul ne tient pas la vitesse demandée.
     pub actual_speed: Option<String>,
+    /// Avance en cours : remplace la barre de recalcul, grise les commandes refusées.
+    pub advance: Option<AdvanceRow>,
+}
+
+/// TX-28 et « Arrêter ici ».
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdvanceRow {
+    pub text: String,
+    /// Dans [0 ; 1].
+    pub fraction: f32,
+    pub stop_label: String,
+}
+
+impl AdvanceRow {
+    pub fn new(
+        progress: AdvanceProgress,
+        fraction: Option<f64>,
+        utc_of: fn(f64) -> Option<UtcView>,
+        catalog: &Catalog,
+    ) -> Self {
+        let date = shown_date(progress.reached_tdb_s, utc_of, catalog);
+        let text = match progress.remaining_s {
+            Some(s) => catalog.tr(
+                ui::ADVANCE_RUNNING,
+                &[
+                    ("date", Arg::Str(&date)),
+                    ("duration", Arg::Str(&wait_text(s, catalog))),
+                ],
+            ),
+            None => catalog.tr(ui::ADVANCE_RUNNING_UNMEASURED, &[("date", Arg::Str(&date))]),
+        };
+        Self {
+            text,
+            fraction: fraction.map_or(0.0, |f| f.clamp(0.0, 1.0) as f32),
+            stop_label: catalog.tr(ui::ADVANCE_STOP, &[]),
+        }
+    }
 }
 
 /// TX-21 apparaît sous cette part de la vitesse demandée (spec 005 § 6, D163).
@@ -256,6 +295,7 @@ pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
         range_end: view.range_end.then(|| catalog.tr(ui::SIM_LIMIT, &[])),
         progress: progress(view.replay_fraction, catalog),
         actual_speed: None,
+        advance: None,
     }
 }
 
@@ -305,14 +345,17 @@ fn show_speed_row(
     out: &mut Vec<UiCommand>,
 ) {
     ui.horizontal_wrapped(|ui| {
+        if model.advance.is_some() {
+            ui.disable();
+        }
         ui.label(egui::RichText::new(&model.date).strong().monospace());
-        if pause_button(ui, model).clicked() {
+        if tx29(pause_button(ui, model), catalog).clicked() {
             out.push(model.pause_command.clone());
         }
         ui.weak(catalog.tr(ui::TIME_SPEED, &[]))
             .on_hover_text(catalog.tr(ui::TIME_SPEED_HINT, &[]));
         for preset in &model.presets {
-            if ui.selectable_label(preset.active, &preset.label).clicked() {
+            if tx29(ui.selectable_label(preset.active, &preset.label), catalog).clicked() {
                 out.push(preset.command.clone());
             }
         }
@@ -322,7 +365,7 @@ fn show_speed_row(
             .clamping(egui::SliderClamping::Always)
             .custom_formatter(|v, _| warp_label(v, catalog))
             .show_value(true);
-        if ui.add(slider).changed() {
+        if tx29(ui.add(slider), catalog).changed() {
             out.push(UiCommand::SetWarp(clamp_warp(warp)));
         }
     });
@@ -337,14 +380,17 @@ fn show_date_row(
     out: &mut Vec<UiCommand>,
 ) {
     ui.horizontal_wrapped(|ui| {
+        if model.advance.is_some() {
+            ui.disable();
+        }
         let label = ui.weak(catalog.tr(ui::TIME_DATE_LABEL, &[]));
         let edit = egui::TextEdit::singleline(date_text)
             .hint_text(catalog.tr(ui::TIME_DATE_HINT, &[]))
             .char_limit(MAX_DATE_CHARS)
             .desired_width(180.0);
-        let response = ui.add(edit.id_salt("ui-date-field")).labelled_by(label.id);
+        let response = tx29(ui.add(edit.id_salt("ui-date-field")), catalog).labelled_by(label.id);
         let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if ui.button(catalog.tr(ui::TIME_GO, &[])).clicked() || enter {
+        if tx29(ui.button(catalog.tr(ui::TIME_GO, &[])), catalog).clicked() || enter {
             out.push(UiCommand::JumpUtc(clamp_date_text(date_text)));
         }
         ui.separator();
@@ -352,13 +398,13 @@ fn show_date_row(
             let button = ui
                 .add_enabled(rewind.enabled, egui::Button::new(&rewind.label))
                 .on_hover_text(catalog.tr(ui::TIME_REWIND_HINT, &[]));
-            if button.clicked()
+            if tx29(button, catalog).clicked()
                 && let Some(command) = &rewind.command
             {
                 out.push(command.clone());
             }
         }
-        if let Some(bar) = &model.progress {
+        if let Some(bar) = model.progress.as_ref().filter(|_| model.advance.is_none()) {
             ui.add(
                 egui::ProgressBar::new(bar.fraction)
                     .desired_width(160.0)
@@ -380,5 +426,28 @@ pub fn show(
     show_speed_row(ui, model, warp_s_per_s, catalog, &mut out);
     show_date_row(ui, model, date_text, catalog, &mut out);
     ui.weak(catalog.tr(ui::TIME_GO_HINT, &[]));
+    // « Avancer… » sous « Aller à la date », chacun avec sa phrase (TX-22, TX-23).
+    ui.horizontal_wrapped(|ui| {
+        let button = egui::Button::new(catalog.tr(ui::ADVANCE_BUTTON, &[]));
+        if tx29(ui.add_enabled(model.advance.is_none(), button), catalog).clicked() {
+            request_open(ui.ctx(), FormRequest::Advance(None));
+        }
+        ui.weak(catalog.tr(ui::ADVANCE_HINT, &[]));
+    });
+    if let Some(advance) = &model.advance {
+        show_advance_row(ui, advance, &mut out);
+    }
     out
+}
+
+/// Dernière ligne de la barre : « Arrêter ici » en premier, à gauche, sous TX-28.
+fn show_advance_row(ui: &mut egui::Ui, advance: &AdvanceRow, out: &mut Vec<UiCommand>) {
+    ui.separator();
+    ui.label(egui::RichText::new(&advance.text).strong());
+    ui.horizontal(|ui| {
+        if ui.button(&advance.stop_label).clicked() {
+            out.push(UiCommand::StopAdvance);
+        }
+        ui.add(egui::ProgressBar::new(advance.fraction).desired_width(160.0));
+    });
 }

@@ -20,14 +20,17 @@ use pandora_model::{MessageKey, ObjectId};
 use pandora_navigation::CameraRig;
 use pandora_render::{Renderer, UiPaint};
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
+use pandora_ui::panels::notices::is_advance_offer;
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
 use pandora_world::time::SIM_MAX_TDB_S;
 use pandora_world::{
-    FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
+    FrameState, HostCommand, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World,
+    WorldConfig, spawn,
 };
 use winit::event::WindowEvent;
 use winit::window::Window;
 
+use crate::advance_host::AdvanceHost;
 use crate::bridge::{ShapeTable, bridge_without_points, label_anchors, radius_scale};
 use crate::creator_host::{CreatorHost, FrameInput};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
@@ -219,6 +222,8 @@ pub struct ProductSource {
     events: EventsCache,
     /// Évaluation et aperçu du créateur d'astres (E2.1).
     creator: CreatorHost,
+    /// Avance jusqu'à une date (E2.2a).
+    advance: AdvanceHost,
 }
 
 /// Ce que le banc d'entrée d'E2.1 a chargé ; `journal_events` est relu à la fin du run.
@@ -440,6 +445,7 @@ impl ProductSource {
             e21_scene,
             events: EventsCache::default(),
             creator,
+            advance: AdvanceHost::default(),
         })
     }
 
@@ -463,7 +469,10 @@ impl ProductSource {
             if replaces_world(&notice) {
                 self.world_replaced(host);
             }
-            self.push_notices(files.into_iter().chain(notice_view(notice)));
+            let view = self
+                .advance
+                .receive(&notice, notice_view(notice.clone()), &self.events.log);
+            self.push_notices(files.into_iter().chain(view));
         }
     }
 
@@ -484,6 +493,7 @@ impl ProductSource {
         // ne doivent leur être attribués.
         self.ui.clear_reports();
         self.notices = without_event_notices(std::mem::take(&mut self.notices));
+        self.notices.retain(|n| !is_advance_offer(n));
     }
 
     /// Un pas du flux de fichier (une fois par image) : sonde la boîte ouverte, refuse localement, envoie l'ordre.
@@ -725,6 +735,9 @@ impl ProductSource {
         let actual_warp = (!clock.is_paused()).then(|| clock.actual_warp_s_per_s());
         self.creator
             .before_ui(&mut self.ui, &creator_input, actual_warp);
+        let target = self.ui.advance_target();
+        self.ui
+            .set_advance_feed(self.advance.feed(host, target, self.t_present_tdb_s));
         let raw = self.egui_state.take_egui_input(window);
         let mut commands = Vec::new();
         let output = self.egui_ctx.run_ui(raw, |ui| {
@@ -810,6 +823,9 @@ impl ProductSource {
             let done = dispatch(&next_state, command, &self.root, &time);
             self.push_notices(done.notices);
             for order in done.host {
+                if let HostCommand::Rewind(t) = order {
+                    self.advance.note_rewind(t);
+                }
                 // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
                 self.host()?.send(order).map_err(|e| format!("{e:?}"))?;
             }

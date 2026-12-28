@@ -14,6 +14,7 @@ use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{EventId, ObjectId};
 use serde_json::Value;
 
+use crate::advance::tx29;
 use crate::command::UiCommand;
 use crate::event_index::{
     KIND_DISSOLVE, KIND_IMPACT, KIND_MOON_UNBOUND_NOTICE, KIND_TIDAL_WARNING, is_moon_notice,
@@ -490,10 +491,15 @@ fn event_line(
         ui.strong(&text.kind);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if text.can_cancel
-                && ui
-                    .button(catalog.tr(ui::JOURNAL_CANCEL, &[]))
-                    .on_hover_text(catalog.tr(ui::JOURNAL_CANCEL_HINT, &[]))
-                    .clicked()
+                && tx29(
+                    ui.add_enabled(
+                        !crate::advance::locked(ui.ctx()),
+                        egui::Button::new(catalog.tr(ui::JOURNAL_CANCEL, &[])),
+                    )
+                    .on_hover_text(catalog.tr(ui::JOURNAL_CANCEL_HINT, &[])),
+                    catalog,
+                )
+                .clicked()
             {
                 command = Some(UiCommand::Cancel(row.id));
             }

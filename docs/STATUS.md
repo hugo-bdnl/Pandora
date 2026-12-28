@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-28 (E2.2a : A1.4 fait, A1.5 en correction)_
+_Mis à jour : 2026-12-28 (E2.2a : A1.5 fait, A1.6 en cours)_
 
 ## Phase
 
@@ -28,16 +28,15 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
 **E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
-mesures `measurements/e22-entree/LECTURE.md`. Faits : A0 (fichiers d'E2.1 figés), A1.1 (dates jusqu'en 12 077, axe de la Terre), A1.2 (saisie des dates), A1.3 (avance côté moteur), A1.4 (avance de plus de 100 ans : lunes gardées, astéroïdes replacés, retour au départ). Dernière barrière : 3111/3111.
-En cours : **A1.5** écrans de l'avance (`ui-dev`), arrêté le 2026-12-28 en pleine correction, gardé en commit `wip:` local : il compile,
-tests non rejoués, corrections en partie faites. Liste et suite : `docs/specs/006-a1.5-reprise.md`.
+mesures `measurements/e22-entree/LECTURE.md`. Faits : A0 (fichiers d'E2.1 figés), A1.1 (dates jusqu'en 12 077, axe de la Terre), A1.2 (saisie des dates), A1.3 (avance côté moteur), A1.4 (avance de plus de 100 ans : lunes gardées, astéroïdes replacés, retour au départ), A1.5 (écrans de l'avance, précision affichée). Dernière barrière : 3137/3137.
+En cours : **A1.6** recette de l'avance (`qa-engineer`) : DE441, 10 000 ans, mémoire, attentes, sauvegarde.
 Branche poussée au fil des étapes (D197) ; `main` : accord owner.
 **E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` validé (2026-12-27, `TOL-100` à `TOL-105`).
 Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. A1.5 (écrans) et A1.6 (recette de l'avance).
+1. A1.6 (recette de l'avance).
 2. A2 rapport, A3 rupture, A4 supernova (données pour E2.3 : PO-11), A5 visiteurs, A6 recette.
 3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182.
 4. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.

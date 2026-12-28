@@ -340,6 +340,8 @@ impl DemoDirector {
                     | UiCommand::JumpUtc(_)
                     | UiCommand::JumpUtcConfirmed(_)
                     | UiCommand::Rewind(_)
+                    | UiCommand::Advance { .. }
+                    | UiCommand::ReturnTo(_)
                     | UiCommand::Submit { .. }
                     | UiCommand::SubmitNow { .. }
                     | UiCommand::Cancel(_)

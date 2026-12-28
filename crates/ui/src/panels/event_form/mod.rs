@@ -6,6 +6,7 @@
 //! Le temps se met en pause pendant la saisie (D76) : `open` émet `Pause(true)` si le temps défilait, `submit` et
 //! `close` émettent `Pause(false)` si c'est ce formulaire qui avait mis la pause.
 
+pub mod advance;
 pub mod creator;
 pub mod draw;
 mod draw_body;
@@ -25,6 +26,7 @@ use std::collections::BTreeSet;
 use pandora_i18n::Catalog;
 use pandora_model::{EventId, ObjectId, Selection};
 
+use crate::advance::{Estimates, tx29};
 use crate::command::UiCommand;
 use crate::creator::{BodyInfo, CoreRefusal, CreatorKind, Draft, HostFeed};
 use crate::demo::fresh_notices;
@@ -48,8 +50,10 @@ pub mod kinds {
 }
 
 /// Formulaire à ouvrir.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FormRequest {
+    /// « Avancer… », prérempli sur la date donnée (TX-24, TX-31) ou sur 100 ans.
+    Advance(Option<f64>),
     /// Modifier l'objet (EF-16 à EF-19).
     Modify(ObjectId),
     /// Créer un astéroïde ou un météore (EF-21 à EF-23).
@@ -82,6 +86,7 @@ pub enum Form {
     Remove(remove::RemoveState),
     Fidelity(fidelity::FidelityState),
     Creator(Box<creator::CreatorState>),
+    Advance(advance::AdvanceState),
 }
 
 /// Q4 : un tir visé créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en
@@ -206,6 +211,10 @@ pub struct FormState {
     feed: HostFeed,
     /// Dernier numéro de saisie donné : unique pour la session.
     revisions: u64,
+    /// Attentes estimées pour le formulaire « Avancer… ».
+    estimates: Option<Estimates>,
+    /// Départ de la partie, pour le même formulaire.
+    departure_tdb_s: Option<f64>,
 }
 
 fn build(
@@ -237,6 +246,7 @@ fn build(
         }
         FormRequest::Remove(id) => Form::Remove(remove::RemoveState::new(exists(id)?)),
         FormRequest::Fidelity => Form::Fidelity(fidelity::FidelityState::new(view)?),
+        FormRequest::Advance(target) => Form::Advance(advance::AdvanceState::new(view, target)),
     })
 }
 
@@ -302,6 +312,19 @@ impl FormState {
 
     pub fn feed(&self) -> &HostFeed {
         &self.feed
+    }
+
+    /// Attentes estimées, fournies avant l'image.
+    pub fn set_advance_info(&mut self, estimates: Option<Estimates>, departure_tdb_s: Option<f64>) {
+        (self.estimates, self.departure_tdb_s) = (estimates, departure_tdb_s);
+    }
+
+    /// Date d'arrivée valide du formulaire « Avancer… », à estimer par l'hôte.
+    pub fn advance_target(&self, view: &UiView<'_>) -> Option<f64> {
+        match &self.form {
+            Some(Form::Advance(state)) => advance::target_of(state, view).ok(),
+            _ => None,
+        }
     }
 
     /// Saisie du créateur à évaluer par l'hôte.
@@ -441,6 +464,8 @@ impl FormState {
                     | UiCommand::JumpUtc(_)
                     | UiCommand::JumpUtcConfirmed(_)
                     | UiCommand::Rewind(_)
+                    | UiCommand::Advance { .. }
+                    | UiCommand::ReturnTo(_)
             )
         });
         if user_moved_time {
@@ -485,13 +510,24 @@ impl FormState {
             Some(Form::Remove(s)) => remove::submission(s, view),
             Some(Form::Fidelity(s)) => fidelity::submission(s, view),
             Some(Form::Creator(s)) => creator::payload::submission(s, view),
-            None => Err(FormRefusal::new(Field::Form, Reason::NothingChanged)),
+            Some(Form::Advance(_)) | None => {
+                Err(FormRefusal::new(Field::Form, Reason::NothingChanged))
+            }
         }
     }
 
     /// Valide le formulaire. Refus : message gardé pour la fenêtre, aucune commande, le formulaire reste ouvert.
     /// Succès : commandes du § 2.4 (reprise du temps comprise), formulaire fermé.
     pub fn submit(&mut self, view: &UiView<'_>) -> Result<Vec<UiCommand>, FormRefusal> {
+        // Une avance n'est pas un événement : pas de reprise du temps, l'hôte la refuserait pendant l'avance.
+        if let Some(Form::Advance(state)) = &self.form {
+            let done = advance::command(state, view);
+            self.refusal = done.as_ref().err().cloned();
+            let command = done?;
+            self.form = None;
+            self.pause = PauseTracking::default();
+            return Ok(vec![command]);
+        }
         self.refresh_creator(view);
         let submission = match self.submission(view).and_then(|s| {
             if self.unseen_warning() {
@@ -616,6 +652,10 @@ pub fn show(
     let Some(form) = state.form.as_mut() else {
         return commands;
     };
+    if let Form::Advance(advance) = form {
+        advance.estimates = state.estimates;
+        advance.departure_tdb_s = state.departure_tdb_s;
+    }
     match draw::window(ctx, form, view, catalog, refusal.as_deref(), offer_pause) {
         Action::None => {}
         Action::Pause => {
@@ -638,7 +678,7 @@ pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
         (tx::CREATE_STAR, CreatorKind::Star),
         (tx::CREATE_PLANET, CreatorKind::Planet),
     ] {
-        if ui.button(catalog.tr(label, &[])).clicked() {
+        if tx29(ui.button(catalog.tr(label, &[])), catalog).clicked() {
             request_open(ui.ctx(), FormRequest::Create(kind));
         }
     }
@@ -646,11 +686,11 @@ pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
         (keys::FORM_TITLE_SPAWN_ASTEROID, spawn::SmallBody::Asteroid),
         (keys::FORM_TITLE_SPAWN_METEOR, spawn::SmallBody::Meteor),
     ] {
-        if ui.button(catalog.tr(label, &[])).clicked() {
+        if tx29(ui.button(catalog.tr(label, &[])), catalog).clicked() {
             request_open(ui.ctx(), FormRequest::Spawn(body));
         }
     }
-    egui::CollapsingHeader::new(catalog.tr(keys::FORM_FIDELITY_ADVANCED, &[]))
+    let advanced = egui::CollapsingHeader::new(catalog.tr(keys::FORM_FIDELITY_ADVANCED, &[]))
         .id_salt("ui-form-advanced")
         .show(ui, |ui| {
             if ui
@@ -660,6 +700,7 @@ pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
                 request_open(ui.ctx(), FormRequest::Fidelity);
             }
         });
+    tx29(advanced.header_response, catalog);
 }
 
 #[cfg(test)]

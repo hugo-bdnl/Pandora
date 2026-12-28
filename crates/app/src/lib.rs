@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+pub mod advance_host;
 pub mod bridge;
 pub mod cli;
 pub mod creator_eval;

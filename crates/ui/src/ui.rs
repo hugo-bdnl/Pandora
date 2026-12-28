@@ -11,6 +11,7 @@ use pandora_model::{
 };
 use pandora_navigation::CameraModeRequest;
 
+use crate::advance::{AdvanceFeed, AdvanceProgress};
 use crate::command::{ScaleMode, UiCommand};
 use crate::creator::{Draft, HostFeed};
 use crate::demo::{DemoDirector, DemoInput, FINAL_LEAD_S};
@@ -141,7 +142,7 @@ const TOP_BAR_HEIGHT: f32 = 44.0;
 const NOTICES_MAX_WIDTH: f32 = 640.0;
 const INSPECTOR_WIDTH: f32 = 360.0;
 /// Espace vertical laissé libre sous le panneau du corps (barre du temps), points.
-const INSPECTOR_BOTTOM_RESERVE: f32 = 190.0;
+const INSPECTOR_BOTTOM_RESERVE: f32 = 214.0;
 const INSPECTOR_MIN_HEIGHT: f32 = 120.0;
 /// Part de la hauteur de la fenêtre que le bandeau des notices peut occuper.
 const NOTICES_HEIGHT_SHARE: f32 = 0.4;
@@ -209,6 +210,10 @@ pub struct Ui {
     marker_labels: crate::marker_labels::LabelState,
     /// TX-21 : vitesse réelle affichée.
     actual_speed: time::ActualSpeed,
+    /// Avance en cours, fournie par `app` avant l'image.
+    advance: Option<AdvanceProgress>,
+    /// Date d'arrivée du formulaire « Avancer… » à la dernière image.
+    advance_target: Option<f64>,
 }
 
 /// Ajoute, en dernier recours du texte courant, la police à chasse fixe qu'egui embarque déjà (Hack) : elle seule a le
@@ -268,6 +273,8 @@ impl Ui {
             demo: None,
             marker_labels: crate::marker_labels::LabelState::default(),
             actual_speed: time::ActualSpeed::default(),
+            advance: None,
+            advance_target: None,
         }
     }
 
@@ -275,6 +282,18 @@ impl Ui {
     /// vitesse réelle.
     pub fn set_feed(&mut self, feed: HostFeed) {
         self.form.set_feed(feed);
+    }
+
+    /// Ce que l'hôte sait de l'avance : en cours, attentes estimées. Avant `frame`.
+    pub fn set_advance_feed(&mut self, feed: AdvanceFeed) {
+        self.advance = feed.progress;
+        self.form
+            .set_advance_info(feed.estimates, feed.departure_tdb_s);
+    }
+
+    /// Date d'arrivée dont le formulaire « Avancer… » attend l'estimation (après `frame`).
+    pub fn advance_target(&self) -> Option<f64> {
+        self.advance_target
     }
 
     /// État des formulaires d'événement : lecture et saisie par les tests et les démonstrations.
@@ -345,6 +364,7 @@ impl Ui {
     /// applique à l'image suivante.
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
         install_superscript_font(ctx);
+        crate::advance::set_locked(ctx, self.advance.is_some());
         self.search_cache = std::mem::take(&mut self.search_cache).refreshed(
             view.objects,
             view.categories,
@@ -391,6 +411,7 @@ impl Ui {
         self.form.note_time_commands(&commands);
         self.form.track_watches(view, &self.events);
         commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
+        self.advance_target = self.form.advance_target(view);
         // Q4 : pause quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
         let impact_pause = self
             .reports
@@ -501,7 +522,10 @@ impl Ui {
             [-MARGIN, MARGIN],
             |ui| {
                 ui.horizontal(|ui| {
-                    file_commands = file_menu::show(ui, view, &self.catalog);
+                    let idle = self.advance.is_none();
+                    file_commands = ui
+                        .add_enabled_ui(idle, |ui| file_menu::show(ui, view, &self.catalog))
+                        .inner;
                     self.panel_buttons(ui);
                     for (lang, key) in [(Lang::En, ui::LANG_EN), (Lang::Fr, ui::LANG_FR)] {
                         let button = ui
@@ -593,7 +617,7 @@ impl Ui {
             [-MARGIN, TOP_BAR_HEIGHT + MARGIN],
             |ui| {
                 ui.set_width(INSPECTOR_WIDTH);
-                inspector::show(ui, &model, height)
+                inspector::show(ui, &model, height, &self.catalog)
             },
         )
     }
@@ -608,6 +632,9 @@ impl Ui {
             .actual_speed
             .shown_s_per_s
             .map(|s| crate::creator::texts::actual_speed(s, &self.catalog));
+        model.advance = self
+            .advance
+            .map(|p| time::AdvanceRow::new(p, view.replay_fraction, view.utc_of, &self.catalog));
         let commands = framed(
             ctx,
             "ui-time",

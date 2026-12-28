@@ -212,7 +212,7 @@ pub fn when_section(
 }
 
 /// Champ de texte libre (date) : même nom accessible et même règle d'Entrée que les champs numériques.
-fn number_edit_text(
+pub(super) fn number_edit_text(
     ui: &mut egui::Ui,
     pane: &mut Pane,
     id_salt: &str,
@@ -350,6 +350,7 @@ pub fn window(
         Form::Spawn(s) => super::spawn::title(s, view, catalog),
         Form::Remove(s) => remove::model(s, view, catalog).title,
         Form::Fidelity(_) => catalog.tr(ui::FORM_TITLE_FIDELITY, &[]),
+        Form::Advance(_) => catalog.tr(ui::ADVANCE_TITLE, &[]),
         Form::Creator(_) => return Action::None,
     };
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
@@ -370,6 +371,7 @@ pub fn window(
                 Form::Spawn(s) => draw_body::spawn(ui, pane, s, view, catalog),
                 Form::Remove(s) => draw_remove(ui, pane, s, view, catalog),
                 Form::Fidelity(s) => draw_fidelity(ui, pane, s, view, catalog),
+                Form::Advance(s) => super::advance::draw(ui, pane, s, view, catalog),
                 Form::Creator(_) => {}
             }
         },
@@ -452,6 +454,11 @@ pub fn shell<S: ?Sized>(
 /// Refus affichés sous leur champ, à la saisie.
 fn live_errors(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> Vec<String> {
     match form {
+        Form::Advance(s) => super::advance::target_of(s, view)
+            .err()
+            .map(|r| r.message(catalog))
+            .into_iter()
+            .collect(),
         Form::Modify(s) => super::modify::model(s, view, catalog)
             .fields
             .into_iter()
@@ -476,6 +483,7 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
         Form::Spawn(s) => catalog.tr(super::spawn::submit_key(s), &[]),
         Form::Remove(s) => remove::model(s, view, catalog).remove_label,
         Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
+        Form::Advance(_) => catalog.tr(ui::ADVANCE_SUBMIT, &[]),
     };
     (primary, cancel)
 }

@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
 
+pub mod advance;
 pub mod command;
 pub mod creator;
 pub mod demo;
@@ -15,6 +16,7 @@ pub mod panels;
 pub mod planet_mass;
 pub mod ui;
 
+pub use advance::{AdvanceFeed, AdvanceProgress, Estimates, Wait};
 pub use command::{ScaleMode, UiCommand};
 pub use event_index::EventIndex;
 pub use events_view::{

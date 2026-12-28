@@ -95,6 +95,13 @@ pub enum Reason {
     Pending,
     DatePast,
     DateFormat,
+    /// Date inexistante (30 février).
+    DateInvalid,
+    /// Avance vers une date qui n'est pas après la date présentée ; dates UTC prêtes à afficher.
+    AdvanceNotFuture {
+        t_tdb_s: String,
+        present: String,
+    },
     /// Après la borne de simulation (TX-33).
     BeyondLimit,
     DateOutOfRange {
@@ -221,6 +228,14 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),
         Reason::DateFormat => catalog.tr(ui::DATE_FORMAT, &[]),
+        Reason::DateInvalid => catalog.tr(pandora_i18n::keys::time::INVALID_DATE, &[]),
+        Reason::AdvanceNotFuture { t_tdb_s, present } => catalog.tr(
+            pandora_i18n::keys::world::ADVANCE_NOT_FUTURE,
+            &[
+                ("t_tdb_s", Arg::Str(t_tdb_s)),
+                ("present_tdb_s", Arg::Str(present)),
+            ],
+        ),
         Reason::BeyondLimit => catalog.tr(ui::SIM_LIMIT, &[]),
         Reason::DateOutOfRange { date, min, max } => catalog.tr(
             ui::DATE_OUT_OF_RANGE,

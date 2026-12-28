@@ -153,6 +153,47 @@ pub const DATE_FORMAT: &str = "ui-date-format";
 pub const TIME_GO_HINT: &str = "ui-time-go-hint";
 /// TX-24. L'argument `advance_tdb_s` (date demandée, TDB en s) n'est pas affiché : le formulaire d'avance le reprendra.
 pub const DATE_ADVANCE: &str = "ui-date-advance";
+// Avance jusqu'à une date (A1.5 d'E2.2a) : TX-23, TX-25 à TX-28, TX-34 à TX-36.
+pub const ADVANCE_BUTTON: &str = "ui-advance-button";
+pub const ADVANCE_HINT: &str = "ui-advance-hint";
+pub const ADVANCE_TITLE: &str = "ui-advance-title";
+pub const ADVANCE_SUBMIT: &str = "ui-advance-submit";
+pub const ADVANCE_SPAN: &str = "ui-advance-span";
+pub const ADVANCE_SPAN_100: &str = "ui-advance-span-100";
+pub const ADVANCE_SPAN_1000: &str = "ui-advance-span-1000";
+pub const ADVANCE_SPAN_10000: &str = "ui-advance-span-10000";
+pub const ADVANCE_DATE: &str = "ui-advance-date";
+pub const ADVANCE_WAIT: &str = "ui-advance-wait";
+pub const ADVANCE_WAIT_PENDING: &str = "ui-advance-wait-pending";
+pub const ADVANCE_WAIT_UNKNOWN: &str = "ui-advance-wait-unknown";
+pub const ADVANCE_FOLLOW_MOONS: &str = "ui-advance-follow-moons";
+pub const ADVANCE_FOLLOW_MOONS_UNKNOWN: &str = "ui-advance-follow-moons-unknown";
+pub const ADVANCE_GROUP_COMPUTED: &str = "ui-advance-group-computed";
+pub const ADVANCE_GROUP_CREATED: &str = "ui-advance-group-created";
+pub const ADVANCE_GROUP_MOONS: &str = "ui-advance-group-moons";
+pub const ADVANCE_GROUP_ASTEROIDS: &str = "ui-advance-group-asteroids";
+pub const ADVANCE_TRACKED: &str = "ui-advance-tracked";
+pub const ADVANCE_KEPT: &str = "ui-advance-kept";
+pub const ADVANCE_UNMEASURED: &str = "ui-advance-unmeasured";
+pub const ADVANCE_NOT_TRACKED: &str = "ui-advance-not-tracked";
+pub const ADVANCE_MOON_UNPREDICTED: &str = "ui-advance-moon-unpredicted";
+pub const ADVANCE_RUNNING: &str = "ui-advance-running";
+pub const ADVANCE_RUNNING_UNMEASURED: &str = "ui-advance-running-unmeasured";
+pub const ADVANCE_STOP: &str = "ui-advance-stop";
+pub const ADVANCE_RETURN: &str = "ui-advance-return";
+pub const ADVANCE_SHORTER: &str = "ui-advance-shorter";
+pub const DURATION_S: &str = "ui-duration-s";
+pub const DURATION_MIN: &str = "ui-duration-min";
+pub const DURATION_H: &str = "ui-duration-h";
+pub const PRECISION_ERROR: &str = "ui-precision-error";
+pub const PRECISION_MODIFIED: &str = "ui-precision-modified";
+pub const PRECISION_ESTIMATED: &str = "ui-precision-estimated";
+pub const PRECISION_UNPREDICTED: &str = "ui-precision-unpredicted";
+pub const PRECISION_UNVERIFIED: &str = "ui-precision-unverified";
+pub const PRECISION_FACE_ESTIMATED: &str = "ui-precision-face-estimated";
+pub const PRECISION_FACE_UNPREDICTED: &str = "ui-precision-face-unpredicted";
+pub const PRECISION_EARTH_AXIS: &str = "ui-precision-earth-axis";
+pub const PRECISION_OTHER_AXIS: &str = "ui-precision-other-axis";
 /// TX-37.
 pub const DATE_EXTENDED: &str = "ui-date-extended";
 /// Arguments : `date`, `min`, `max`.
@@ -625,6 +666,46 @@ pub const ALL: &[&str] = &[
     DATE_FORMAT,
     TIME_GO_HINT,
     DATE_ADVANCE,
+    ADVANCE_BUTTON,
+    ADVANCE_HINT,
+    ADVANCE_TITLE,
+    ADVANCE_SUBMIT,
+    ADVANCE_SPAN,
+    ADVANCE_SPAN_100,
+    ADVANCE_SPAN_1000,
+    ADVANCE_SPAN_10000,
+    ADVANCE_DATE,
+    ADVANCE_WAIT,
+    ADVANCE_WAIT_PENDING,
+    ADVANCE_WAIT_UNKNOWN,
+    ADVANCE_FOLLOW_MOONS,
+    ADVANCE_FOLLOW_MOONS_UNKNOWN,
+    ADVANCE_GROUP_COMPUTED,
+    ADVANCE_GROUP_CREATED,
+    ADVANCE_GROUP_MOONS,
+    ADVANCE_GROUP_ASTEROIDS,
+    ADVANCE_TRACKED,
+    ADVANCE_KEPT,
+    ADVANCE_UNMEASURED,
+    ADVANCE_NOT_TRACKED,
+    ADVANCE_MOON_UNPREDICTED,
+    ADVANCE_RUNNING,
+    ADVANCE_RUNNING_UNMEASURED,
+    ADVANCE_STOP,
+    ADVANCE_RETURN,
+    ADVANCE_SHORTER,
+    DURATION_S,
+    DURATION_MIN,
+    DURATION_H,
+    PRECISION_ERROR,
+    PRECISION_MODIFIED,
+    PRECISION_ESTIMATED,
+    PRECISION_UNPREDICTED,
+    PRECISION_UNVERIFIED,
+    PRECISION_FACE_ESTIMATED,
+    PRECISION_FACE_UNPREDICTED,
+    PRECISION_EARTH_AXIS,
+    PRECISION_OTHER_AXIS,
     DATE_EXTENDED,
     DATE_OUT_OF_RANGE,
     NOTICE_TITLE,

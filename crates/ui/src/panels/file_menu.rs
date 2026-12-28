@@ -15,6 +15,7 @@ use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
 use pandora_model::EventId;
 
+use crate::advance::tx29;
 use crate::command::UiCommand;
 use crate::ui::{FileView, UiView};
 
@@ -173,11 +174,12 @@ pub fn show(ui: &mut egui::Ui, view: &UiView<'_>, catalog: &Catalog) -> Vec<UiCo
     let mut state = stored.observed(view);
     let mut commands = Vec::new();
     let mut chosen = None;
-    ui.menu_button(catalog.tr(ui::FILE_MENU, &[]), |ui| {
+    let menu = ui.menu_button(catalog.tr(ui::FILE_MENU, &[]), |ui| {
         for entry in entries(view.file) {
             chosen = chosen.or(entry_button(ui, entry, catalog));
         }
     });
+    tx29(menu.response, catalog);
     if let Some(action) = chosen {
         match decide(action, state.unsaved(view.event_log)) {
             Decision::Emit(command) => commands.push(command),
