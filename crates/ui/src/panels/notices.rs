@@ -292,12 +292,17 @@ const JUMP_TARGET_ARG: &str = "target_tdb_s";
 
 /// Ordre de saut confirmé vers la date visée PAR CETTE notice (jamais vers un autre saut saisi depuis).
 fn confirm_command(notice: &HostNoticeView, view: &UiView<'_>) -> Option<UiCommand> {
+    let t = confirmation_target(notice)?;
+    utc_text(t, view.utc_of).map(UiCommand::JumpUtcConfirmed)
+}
+
+/// Date visée par une confirmation D57 ; `None` pour toute autre notice.
+pub(crate) fn confirmation_target(notice: &HostNoticeView) -> Option<f64> {
     if !is_refusal(notice) {
         return None;
     }
     let (_, value) = notice.args.iter().find(|(n, _)| n == JUMP_TARGET_ARG)?;
-    let t = value.trim().parse::<f64>().ok().filter(|t| t.is_finite())?;
-    utc_text(t, view.utc_of).map(UiCommand::JumpUtcConfirmed)
+    value.trim().parse::<f64>().ok().filter(|t| t.is_finite())
 }
 
 /// Nom de l'argument qui porte l'identifiant brut d'un événement.

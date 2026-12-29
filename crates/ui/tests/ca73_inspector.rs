@@ -132,7 +132,7 @@ fn an_approximate_state_is_marked() {
 }
 
 #[test]
-fn a_missing_state_shows_dashes_but_still_five_rows_with_badges() {
+fn a_missing_state_shows_dashes_but_still_five_rows_without_badge_on_the_unknown() {
     let scene = Scene::reference();
     let earth = scene.earth();
     let c = catalog(Lang::En);
@@ -140,11 +140,12 @@ fn a_missing_state_shows_dashes_but_still_five_rows_with_badges() {
     assert_eq!(model.rows.len(), 5);
     assert_eq!(model.rows[SPEED].value, "—");
     assert_eq!(model.rows[DISTANCE].value, "—");
+    // Une valeur inconnue ne porte aucun badge de provenance ; les autres gardent le leur.
     assert!(
         model
             .rows
             .iter()
-            .all(|r| !r.badge.is_empty() && !r.detail.is_empty())
+            .all(|r| r.badge.is_empty() == (r.value == "—") && !r.detail.is_empty())
     );
 }
 

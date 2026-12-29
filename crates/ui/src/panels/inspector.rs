@@ -4,7 +4,7 @@
 
 use pandora_events::OFF_MODEL_PROPERTY;
 use pandora_i18n::Catalog;
-use pandora_i18n::keys::{events as ev, ui};
+use pandora_i18n::keys::{events as ev, ui, visitor as visitor_tx};
 use pandora_model::{
     BadgeKind, DynamicsRole, Fidelity, Object, ObjectId, Provenance, Region, SelectedState,
     Selection, StateVector, keys,
@@ -23,10 +23,12 @@ use crate::names::{display_name, is_cluster};
 use crate::panels::event_form::{FormRequest, request_open};
 use crate::panels::events::journal::creation_key;
 use crate::panels::inspector_creator;
+use crate::panels::inspector_visitor;
 use crate::panels::precision;
 use crate::planet_mass::PlanetMass;
 use crate::remnant;
 use crate::ui::UiView;
+use crate::visitor::{Flyby, request_flyby};
 
 /// Marque d'un état qui n'est pas celui de la date affichée.
 const APPROXIMATE_MARK: &str = "≈ ";
@@ -82,6 +84,11 @@ pub struct InspectorModel {
     pub destroy_label: Option<String>,
     /// Précision annoncée après 2076 (CA-224) ; vide jusque-là.
     pub precision: Vec<String>,
+    /// Lignes d'un visiteur interstellaire (TX-55 à TX-68) ; vide pour tout autre objet.
+    pub visitor: Vec<String>,
+    /// « Voir le passage » : un visiteur réel seulement.
+    pub flyby: Option<Flyby>,
+    pub flyby_label: String,
     /// Limites du modèle et de l'éclairage (TX-11, TX-16).
     pub notes: Vec<String>,
 }
@@ -166,12 +173,27 @@ pub fn rows_with(
             precision::lines(view, object, s.state_anchor_tdb_s, catalog)
         }),
         notes: Vec::new(),
+        visitor: Vec::new(),
+        flyby: None,
+        flyby_label: String::new(),
     };
     if is_cluster(object) {
-        return Some(cluster_marks(model, object, catalog));
+        return Some(without_unknown_badges(cluster_marks(
+            model, object, catalog,
+        )));
     }
     let model = inspector_creator::complete(model, view, object, body, &ctx);
-    Some(remnant::complete(model, view, object, &ctx))
+    let model = remnant::complete(model, view, object, &ctx);
+    let model = inspector_visitor::complete(model, view, object, catalog);
+    Some(without_unknown_badges(model))
+}
+
+/// Une valeur inconnue (« — ») n'a pas de provenance : aucun badge ne la qualifie.
+fn without_unknown_badges(mut model: InspectorModel) -> InspectorModel {
+    for row in model.rows.iter_mut().filter(|r| r.value == MISSING) {
+        row.badge = String::new();
+    }
+    model
 }
 
 /// Un amas de débris : TX-41, et TX-45 sur son nom s'il est « hors modèle ». Ni astre du créateur, ni température.
@@ -320,6 +342,7 @@ fn category_text(view: &UiView<'_>, object: &Object, catalog: &Catalog) -> Strin
                 && creation_key(e).is_some()
         });
         let key = match created.and_then(creation_key) {
+            Some(visitor_tx::JOURNAL_CREATION) => visitor_tx::CATEGORY,
             Some(ui::JOURNAL_CREATION_ASTEROID) => ui::CATEGORY_ASTEROID,
             Some(ui::JOURNAL_CREATION_METEOR) => ui::CATEGORY_METEOR,
             _ => ui::CATEGORY_SMALL_BODY,
@@ -643,6 +666,11 @@ fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel, catalog: &Catalog) {
         if crate::advance::locked(ui.ctx()) {
             ui.disable();
         }
+        if let Some(flyby) = model.flyby
+            && tx29(ui.button(&model.flyby_label), catalog).clicked()
+        {
+            request_flyby(ui.ctx(), flyby, false);
+        }
         if model.can_edit {
             if tx29(ui.button(&model.modify_label), catalog).clicked() {
                 request_open(ui.ctx(), FormRequest::Modify(model.object));
@@ -722,6 +750,12 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
             ui.label(line);
         }
     }
+    if !model.visitor.is_empty() {
+        ui.separator();
+        for line in &model.visitor {
+            ui.label(line);
+        }
+    }
     ui.separator();
     for (index, row) in model.rows.iter().enumerate() {
         ui.horizontal_wrapped(|ui| {
@@ -733,6 +767,10 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
         }
         for note in &row.quiet {
             ui.weak(note);
+        }
+        // Une valeur inconnue n'a pas de provenance à montrer.
+        if row.badge.is_empty() {
+            continue;
         }
         egui::CollapsingHeader::new(
             egui::RichText::new(&row.badge)

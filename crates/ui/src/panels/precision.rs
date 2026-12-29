@@ -1,7 +1,7 @@
 //! Précision annoncée après 2076 dans la fiche d'un corps (lot A1.5, CA-224) : TX-34 à TX-36 et TX-26, valeurs des
 //! tableaux d'EVA § 5.1 et § 5.2, pour la durée depuis le départ de la partie. Jusqu'à 2076 : rien (affichage d'E2.1).
 
-use pandora_events::EventOrigin;
+use pandora_events::{EventOrigin, is_real_visitor};
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{BadgeKind, DynamicsRole, Object, ObjectId, Provenance};
@@ -81,7 +81,7 @@ fn in_solar_system(view: &UiView<'_>, payload: &serde_json::Value) -> bool {
 }
 
 /// Un événement de l'utilisateur, hors avance longue, a modifié le système à la date affichée.
-fn system_modified(view: &UiView<'_>) -> bool {
+pub(crate) fn system_modified(view: &UiView<'_>) -> bool {
     view.event_log.iter().any(|e| {
         e.origin == EventOrigin::User
             && e.kind.0 != LONG_ADVANCE_KIND
@@ -179,8 +179,12 @@ pub fn lines(
             .categories
             .get(&object.category)
             .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
-        (test_mass && !modified(object) && long_advances(view).next().is_some())
-            .then_some(ui::ADVANCE_NOT_TRACKED)
+        // Un visiteur réel reste calculé avec sa force, quelle que soit la durée (EVA § 3.1).
+        (test_mass
+            && !is_real_visitor(object)
+            && !modified(object)
+            && long_advances(view).next().is_some())
+        .then_some(ui::ADVANCE_NOT_TRACKED)
     };
     key.map(|k| catalog.tr(k, &[])).into_iter().collect()
 }

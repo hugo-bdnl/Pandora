@@ -388,7 +388,7 @@ fn warnings(
     out
 }
 
-fn criterion_key(criterion: u8) -> &'static str {
+pub(crate) fn criterion_key(criterion: u8) -> &'static str {
     match criterion {
         1 => tx::CRITERION_1,
         2 => tx::CRITERION_2,

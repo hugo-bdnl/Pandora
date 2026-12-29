@@ -29,6 +29,7 @@ const RESOURCES_EN: &[&str] = &[
     include_str!("../locales/en/system.ftl"),
     include_str!("../locales/en/disruption.ftl"),
     include_str!("../locales/en/supernova.ftl"),
+    include_str!("../locales/en/visitor.ftl"),
 ];
 const RESOURCES_FR: &[&str] = &[
     include_str!("../locales/fr/main.ftl"),
@@ -49,6 +50,7 @@ const RESOURCES_FR: &[&str] = &[
     include_str!("../locales/fr/system.ftl"),
     include_str!("../locales/fr/disruption.ftl"),
     include_str!("../locales/fr/supernova.ftl"),
+    include_str!("../locales/fr/visitor.ftl"),
 ];
 
 /// Défaut `En` (D09).

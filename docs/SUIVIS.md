@@ -337,3 +337,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Formulaire « Modifier », Soleil** : « = 1 masses solaires », pluriel fautif.
 - **Visiteurs réels, solution de 3I** : JPL n° 55, temporaire. La relire avant la recette (`python tools/data/cli.py visitors` s'arrête si le numéro change).
 - **Visiteur au niveau analytique, presque-parabole (A5a)** : refus seulement si `v∞² ≤ 0` ou trajectoire rectiligne ; tout près de la parabole et loin du périastre, le saut peut dépasser le mètre, comme `TOL-106` (a) l'admet.
+- **Visiteur planifié « À la date » (A5b)** : en N-corps, le centre à une date future n'est pas connu ; avertissements et aperçu valent pour la date affichée, dit à l'écran, et un « hors bornes » n'est jugé qu'à la date.
+- **Fiche, valeur inconnue (A5b)** : plus de badge sur « — », donc plus d'accès à son détail de provenance.

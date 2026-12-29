@@ -1,7 +1,7 @@
 //! Refus locaux des formulaires (plan U3 § 2.4) : un champ et un motif typés, traduits à l'affichage. Aucune commande
 //! n'est émise quand un formulaire est refusé ; les bornes du motif viennent d'`EventLimits`.
 
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{ui, visitor as visitor_tx};
 use pandora_i18n::{Arg, Catalog, Lang};
 
 use crate::format::{plain_number, scientific};
@@ -97,6 +97,21 @@ pub enum Reason {
     SupernovaSpeed,
     /// Direction d'impulsion illisible ou nulle.
     SupernovaDirection,
+    /// Champ d'un visiteur illisible ; `field` : clé de son libellé.
+    VisitorNumber {
+        field: &'static str,
+    },
+    VisitorPositive {
+        field: &'static str,
+    },
+    VisitorAngle {
+        field: &'static str,
+        limit: f64,
+    },
+    /// TX-59.
+    VisitorTooSlow,
+    VisitorBounds,
+    VisitorUnavailable,
     DatePast,
     DateFormat,
     /// Date inexistante (30 février).
@@ -230,6 +245,27 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::EvaluatorLost => catalog.tr(pandora_i18n::keys::creator::EVALUATOR_LOST, &[]),
         Reason::Creator(refusal) => refusal.message(catalog),
         Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
+        Reason::VisitorNumber { field } => {
+            with(visitor_tx::ERROR_NUMBER, "field", &catalog.tr(field, &[]))
+        }
+        Reason::VisitorPositive { field } => {
+            with(visitor_tx::ERROR_POSITIVE, "field", &catalog.tr(field, &[]))
+        }
+        Reason::VisitorAngle { field, limit } => {
+            let name = catalog.tr(field, &[]);
+            let (min, max) = (format!("−{limit}"), format!("{limit}"));
+            catalog.tr(
+                visitor_tx::ERROR_ANGLE,
+                &[
+                    ("field", Arg::Str(&name)),
+                    ("min", Arg::Str(&min)),
+                    ("max", Arg::Str(&max)),
+                ],
+            )
+        }
+        Reason::VisitorTooSlow => catalog.tr(pandora_i18n::keys::events::VISITOR_TOO_SLOW, &[]),
+        Reason::VisitorBounds => catalog.tr(visitor_tx::ERROR_BOUNDS, &[]),
+        Reason::VisitorUnavailable => catalog.tr(visitor_tx::ERROR_UNAVAILABLE, &[]),
         Reason::SupernovaSpeed => catalog.tr(pandora_i18n::keys::supernova::ERROR_SPEED, &[]),
         Reason::SupernovaDirection => {
             catalog.tr(pandora_i18n::keys::supernova::ERROR_DIRECTION, &[])

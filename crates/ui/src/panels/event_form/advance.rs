@@ -2,6 +2,7 @@
 //! corps (ADR-0033 § 3), case des lunes au-delà de 100 ans. Modèle pur, puis dessin.
 
 use pandora_i18n::keys::ui;
+use pandora_i18n::keys::visitor as visitor_tx;
 use pandora_i18n::{Arg, Catalog};
 
 use crate::advance::{Estimates, Wait, wait_text};
@@ -135,7 +136,7 @@ pub struct AdvanceModel {
     pub follow_label: Option<String>,
 }
 
-fn groups(long: bool, follow: bool, catalog: &Catalog) -> Vec<(String, String)> {
+fn groups(long: bool, follow: bool, visitors: bool, catalog: &Catalog) -> Vec<(String, String)> {
     let moons = match (long, follow) {
         (false, _) => ui::ADVANCE_TRACKED,
         (true, false) => ui::ADVANCE_KEPT,
@@ -146,13 +147,16 @@ fn groups(long: bool, follow: bool, catalog: &Catalog) -> Vec<(String, String)> 
     } else {
         ui::ADVANCE_TRACKED
     };
+    // Un visiteur réel reste calculé, quelle que soit la durée.
+    let visitors = visitors.then_some((visitor_tx::ADVANCE_GROUP, ui::ADVANCE_TRACKED));
     [
         (ui::ADVANCE_GROUP_COMPUTED, ui::ADVANCE_TRACKED),
         (ui::ADVANCE_GROUP_CREATED, ui::ADVANCE_TRACKED),
         (ui::ADVANCE_GROUP_MOONS, moons),
         (ui::ADVANCE_GROUP_ASTEROIDS, asteroids),
     ]
-    .iter()
+    .into_iter()
+    .chain(visitors)
     .map(|(group, state)| (catalog.tr(group, &[]), catalog.tr(state, &[])))
     .collect()
 }
@@ -192,7 +196,12 @@ pub fn model(state: &AdvanceState, view: &UiView<'_>, catalog: &Catalog) -> Adva
         error: target.err().map(|r| r.message(catalog)),
         wait,
         groups: if t.is_some() {
-            groups(long, follow, catalog)
+            groups(
+                long,
+                follow,
+                crate::visitor::any_real_present(view.objects),
+                catalog,
+            )
         } else {
             Vec::new()
         },

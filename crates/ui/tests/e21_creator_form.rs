@@ -464,3 +464,19 @@ fn the_credits_cite_pecaut_and_mamajek() {
         .expect("crédits");
     assert!(text.contains("Pecaut & Mamajek 2013") && text.contains("2022.04.16"));
 }
+
+#[test]
+fn a_refusal_does_not_outlive_the_input_it_judged() {
+    let scene = scene();
+    let view = scene.view(None, None, true);
+    let mut form = open(&view, FormRequest::Create(CreatorKind::Planet), Lang::En);
+    let mass = state(&form).mass.clone();
+    state_mut(&mut form).mass = "abc".into();
+    form.refresh_creator(&view);
+    assert!(form.submit(&view).is_err());
+    form.refresh_creator(&view);
+    assert!(form.refusal().is_some(), "affiché tant que rien ne change");
+    state_mut(&mut form).mass = mass;
+    form.refresh_creator(&view);
+    assert!(form.refusal().is_none(), "champ corrigé, refus effacé");
+}

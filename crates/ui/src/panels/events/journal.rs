@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 use pandora_events::{EventEnvelope, EventKey, EventOrigin};
+use pandora_i18n::keys::visitor as visitor_tx;
 use pandora_i18n::keys::{disruption, events as ev, supernova as sn, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{BadgeKind, EventId, ObjectId};
@@ -25,6 +26,7 @@ use crate::format::translate_if_known;
 use crate::panels::event_form::kinds;
 use crate::panels::inspector::badge_color;
 use crate::ui::UiView;
+use crate::visitor::is_visitor_payload;
 
 /// Valeur affichée quand un champ n'existe pas.
 const MISSING: &str = "—";
@@ -195,6 +197,9 @@ pub(crate) fn creation_key(env: &EventEnvelope) -> Option<&'static str> {
         kinds::CREATE_BODY => "body",
         _ => return None,
     };
+    if env.kind.0 == kinds::SPAWN_BODY && is_visitor_payload(&env.payload) {
+        return Some(visitor_tx::JOURNAL_CREATION);
+    }
     match env.payload.get(field).and_then(Value::as_str)? {
         "star" => Some(ui::JOURNAL_CREATION_STAR),
         "planet" => Some(ui::JOURNAL_CREATION_PLANET),

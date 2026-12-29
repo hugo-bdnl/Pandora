@@ -147,6 +147,8 @@ pub struct EventIndex {
     absorbed: BTreeMap<u64, Vec<(f64, EventId)>>,
     /// Événements de simulation par type et par lune (EF-45), dans l'ordre du journal.
     moons: BTreeMap<(MoonEventKind, u64), Vec<MoonEvent>>,
+    /// Le journal cite-t-il un visiteur réel (objet, cible ou projectile) ?
+    names_visitor: bool,
     builds: u32,
 }
 
@@ -185,7 +187,12 @@ impl EventIndex {
         let mut moons: BTreeMap<(MoonEventKind, u64), Vec<MoonEvent>> = BTreeMap::new();
         let mut absorbed: BTreeMap<u64, Vec<(f64, EventId)>> = BTreeMap::new();
         let mut by_object: BTreeMap<(String, u64), Vec<(f64, EventId)>> = BTreeMap::new();
+        let mut names_visitor = false;
         for (index, envelope) in log.iter().enumerate() {
+            names_visitor |= ["object", "target", "projectile"].iter().any(|key| {
+                let id = envelope.payload.get(key).and_then(Value::as_u64);
+                id.is_some_and(crate::visitor::is_real_id)
+            });
             ranks.insert(envelope.id, index + 1);
             let pair = tidal_pair(envelope);
             if let Some(pair) = pair {
@@ -245,8 +252,14 @@ impl EventIndex {
             spawns,
             absorbed,
             moons,
+            names_visitor,
             builds: self.builds + 1,
         }
+    }
+
+    /// Vrai si le journal cite un visiteur réel : un visiteur supprimé ou absorbé y figure.
+    pub(crate) fn names_real_visitor(&self) -> bool {
+        self.names_visitor
     }
 
     /// Index d'un journal, construit d'un coup (tests et appels isolés).

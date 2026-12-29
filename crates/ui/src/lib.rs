@@ -18,6 +18,7 @@ pub mod planet_mass;
 pub mod remnant;
 pub mod supernova;
 pub mod ui;
+pub mod visitor;
 
 pub use advance::{AdvanceFeed, AdvanceProgress, Estimates, Wait};
 pub use command::{ScaleMode, UiCommand};
@@ -32,6 +33,9 @@ pub use names::{BodyNames, MoonNames, body_names, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
 pub use supernova::{Request as SupernovaRequest, SupernovaFeed};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
+pub use visitor::{
+    VisitorAnswer, VisitorAssessment, VisitorCentre, VisitorDraft, VisitorEntry, VisitorRefusal,
+};
 
 #[cfg(test)]
 mod tests {

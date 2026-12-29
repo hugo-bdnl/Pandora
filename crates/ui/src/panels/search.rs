@@ -3,10 +3,11 @@
 use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
 use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, Selection};
-use pandora_navigation::search::{MAX_QUERY_CHARS, SearchIndex};
+use pandora_navigation::search::{MAX_QUERY_CHARS, SearchEntry, SearchIndex};
 
 use crate::command::UiCommand;
 use crate::names::{display_name, search_entries};
+use crate::visitor::VisitorEntry;
 
 /// Index de recherche et la table qu'il indexe. Le cache GARDE un clone du magasin : la table reste vivante, son
 /// adresse (`ObjectStore::table_id`) ne peut donc pas être réattribuée à une autre table (pas d'ABA). Valeur remplacée par `refreshed`, jamais
@@ -16,6 +17,7 @@ pub struct SearchCache {
     indexed: Option<ObjectStore>,
     index: SearchIndex,
     builds: u32,
+    absent: Vec<ObjectId>,
 }
 
 impl Default for SearchCache {
@@ -31,6 +33,7 @@ impl SearchCache {
             indexed: None,
             index: SearchIndex::new(Vec::new()),
             builds: 0,
+            absent: Vec::new(),
         }
     }
 
@@ -41,16 +44,38 @@ impl SearchCache {
         categories: &CategoryRegistry,
         catalog: &Catalog,
     ) -> Self {
-        let fresh = self
-            .indexed
-            .as_ref()
-            .is_some_and(|kept| kept.table_id() == objects.table_id());
+        self.refreshed_with(objects, categories, catalog, &[])
+    }
+
+    /// [`Self::refreshed`], complété des visiteurs qu'une partie d'avant leur ajout ne contient pas (TX-62).
+    pub fn refreshed_with(
+        self,
+        objects: &ObjectStore,
+        categories: &CategoryRegistry,
+        catalog: &Catalog,
+        absent: &[VisitorEntry],
+    ) -> Self {
+        let ids: Vec<ObjectId> = absent.iter().map(|v| v.id).collect();
+        let fresh = self.absent == ids
+            && self
+                .indexed
+                .as_ref()
+                .is_some_and(|kept| kept.table_id() == objects.table_id());
         if fresh {
             return self;
         }
         Self {
             indexed: Some(objects.clone()),
-            index: SearchIndex::new(search_entries(objects, categories, catalog)),
+            index: SearchIndex::new(
+                search_entries(objects, categories, catalog)
+                    .into_iter()
+                    .chain(absent.iter().map(|v| SearchEntry {
+                        id: v.id,
+                        names: vec![v.name.clone()],
+                    }))
+                    .collect(),
+            ),
+            absent: ids,
             builds: self.builds + 1,
         }
     }

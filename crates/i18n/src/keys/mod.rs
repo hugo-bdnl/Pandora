@@ -18,6 +18,7 @@ pub mod supernova;
 pub mod system;
 pub mod time;
 pub mod ui;
+pub mod visitor;
 pub mod world;
 
 const PARTS: &[&[&str]] = &[
@@ -38,6 +39,7 @@ const PARTS: &[&[&str]] = &[
     system::ALL,
     time::ALL,
     ui::ALL,
+    visitor::ALL,
     world::ALL,
 ];
 

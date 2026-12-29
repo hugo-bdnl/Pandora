@@ -13,7 +13,7 @@ use crate::ui::UiView;
 
 use super::refusal::{Field, field_label};
 use super::when::{WhenMode, WhenState};
-use super::{Form, creator, draw_body, fidelity, remove};
+use super::{Form, creator, draw_body, fidelity, remove, visitor};
 
 /// Fenêtre à gauche, à la place du menu : le centre reste libre pour l'astre regardé.
 const WINDOW_POS: [f32; 2] = [8.0, 52.0];
@@ -345,6 +345,9 @@ pub fn window(
     if let Form::Creator(state) = form {
         return creator::draw::window(ctx, state, view, catalog, refusal, offer_pause);
     }
+    if let Form::Visitor(state) = form {
+        return visitor::draw::window(ctx, state, view, catalog, refusal, offer_pause);
+    }
     let title = match form {
         Form::Modify(s) => super::modify::model(s, view, catalog).title,
         Form::Spawn(s) => super::spawn::title(s, view, catalog),
@@ -353,7 +356,7 @@ pub fn window(
         Form::Advance(_) => catalog.tr(ui::ADVANCE_TITLE, &[]),
         Form::Disrupt(s) => super::disrupt::model(s, view, catalog).title,
         Form::Supernova(s) => super::supernova::model(s, view, catalog).title,
-        Form::Creator(_) => return Action::None,
+        Form::Creator(_) | Form::Visitor(_) => return Action::None,
     };
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
     let refusal =
@@ -376,7 +379,7 @@ pub fn window(
                 Form::Advance(s) => super::advance::draw(ui, pane, s, view, catalog),
                 Form::Disrupt(s) => super::disrupt::draw(ui, pane, s, view, catalog),
                 Form::Supernova(s) => super::supernova::draw(ui, pane, s, view, catalog),
-                Form::Creator(_) => {}
+                Form::Creator(_) | Form::Visitor(_) => {}
             }
         },
         |ui, _| {
@@ -480,7 +483,8 @@ fn live_errors(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> Vec<String>
         | Form::Fidelity(_)
         | Form::Creator(_)
         | Form::Disrupt(_)
-        | Form::Supernova(_) => Vec::new(),
+        | Form::Supernova(_)
+        | Form::Visitor(_) => Vec::new(),
     }
 }
 
@@ -490,7 +494,7 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
         Form::Modify(_) | Form::Fidelity(_) => catalog.tr(ui::FORM_APPLY, &[]),
         Form::Spawn(s) => catalog.tr(super::spawn::submit_key(s), &[]),
         Form::Remove(s) => remove::model(s, view, catalog).remove_label,
-        Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
+        Form::Creator(_) | Form::Visitor(_) => catalog.tr(ui::FORM_CREATE, &[]),
         Form::Advance(_) => catalog.tr(ui::ADVANCE_SUBMIT, &[]),
         Form::Disrupt(s) => super::disrupt::model(s, view, catalog).submit_label,
         Form::Supernova(s) => super::supernova::model(s, view, catalog).submit_label,

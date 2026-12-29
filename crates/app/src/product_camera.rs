@@ -17,6 +17,7 @@ use pandora_render::light::dominant;
 
 use crate::bridge::{ShapeTable, render_emission};
 use crate::dispatch::CameraAction;
+use crate::visitor_scene::FRAMING_RADIUS_M;
 
 /// Distance de la vue provisoire à l'origine (m), regard vers l'origine : gardée jusqu'à la première image qui
 /// contient la Terre (la vue de départ est alors posée par `initial_rig`).
@@ -72,10 +73,18 @@ pub fn nav_targets_with(
     radius_scale: f64,
     shapes: &ShapeTable,
 ) -> (Vec<NavTarget>, Vec<ObjectId>) {
+    // Un visiteur réel n'a pas de rayon mesuré : la caméra le cadre sur un rayon de convention.
+    let radius = |o: &ObjectSample| {
+        if o.radius_m == 0.0 && pandora_ui::visitor::is_real_id(o.id.0) {
+            FRAMING_RADIUS_M
+        } else {
+            o.radius_m
+        }
+    };
     let (valid, invalid): (Vec<&ObjectSample>, Vec<&ObjectSample>) = state
         .objects
         .iter()
-        .partition(|o| o.radius_m.is_finite() && o.radius_m > 0.0);
+        .partition(|o| radius(o).is_finite() && radius(o) > 0.0);
     let targets = valid
         .into_iter()
         .map(|o| {
@@ -84,10 +93,10 @@ pub fn nav_targets_with(
             NavTarget {
                 id: o.id,
                 position: o.position,
-                radius_m: o.radius_m * radius_scale,
+                radius_m: radius(o) * radius_scale,
                 min_altitude_m: min_altitude_m(
                     o.horizons_id.as_deref(),
-                    real.map_or(o.radius_m, |s| s.equatorial_m),
+                    real.map_or_else(|| radius(o), |s| s.equatorial_m),
                 ),
                 is_light_source: render_emission(o).is_some(),
                 shape: drawn.map(|s| pandora_navigation::Oblate {

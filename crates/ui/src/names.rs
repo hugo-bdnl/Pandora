@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pandora_data::DataSet;
 use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
 use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
-use pandora_events::{DEBRIS_PROPERTY, EventEnvelope};
+use pandora_events::{DEBRIS_PROPERTY, EventEnvelope, is_real_visitor};
 use pandora_i18n::keys::{disruption as tx, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{
@@ -13,6 +13,7 @@ use pandora_model::{
 };
 
 use crate::ui::UiView;
+use crate::visitor::is_real_id;
 use pandora_navigation::search::SearchEntry;
 
 use crate::format::translate_if_known;
@@ -41,8 +42,14 @@ impl PartialEq for KeptTable {
 /// Noms (anglais) de tous les corps des données : un corps absorbé n'est plus dans la table d'objets, son rapport le nomme.
 pub type BodyNames = BTreeMap<ObjectId, String>;
 
+/// Visiteurs réels compris : supprimé ou absorbé, un visiteur garde son nom.
 pub fn body_names(ds: &DataSet) -> BodyNames {
-    ds.bodies.iter().map(|b| (b.id, b.name.clone())).collect()
+    let visitors = ds.visitors.iter().flat_map(|set| &set.visitors);
+    ds.bodies
+        .iter()
+        .map(|b| (b.id, b.name.clone()))
+        .chain(visitors.map(|v| (v.id, v.name.clone())))
+        .collect()
 }
 
 /// Catégorie des lunes (`content::categories::Moon`).
@@ -77,7 +84,9 @@ pub fn fragment_of(id: u64) -> Option<u64> {
 
 /// Masse-test du catalogue (ou de charge) : ni un corps des données, ni un objet créé, ni un second amas.
 pub fn is_catalog_body(id: u64) -> bool {
-    (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) && fragment_of(id).is_none()
+    (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id)
+        && fragment_of(id).is_none()
+        && !is_real_id(id)
 }
 
 /// L'objet est-il un amas de débris ?
@@ -120,9 +129,15 @@ pub fn is_moon(view: &UiView<'_>, id: u64) -> bool {
     }
 }
 
+/// Nom tel que les polices d'egui peuvent le dessiner : aucune n'a l'okina (U+02BB, « ʻOumuamua »), Ubuntu a la
+/// guillemet ouvrante simple (U+2018), de même dessin. La recherche ignore les deux.
+pub(crate) fn legible(name: &str) -> String {
+    name.replace('\u{2bb}', "\u{2018}")
+}
+
 fn data_name(catalog: &Catalog, name: &str) -> String {
     translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
-        .unwrap_or_else(|| name.to_owned())
+        .unwrap_or_else(|| legible(name))
 }
 
 /// Nom donné à la création d'un objet qui n'est plus au monde.
@@ -204,7 +219,7 @@ pub fn display_name(object: &Object, catalog: &Catalog) -> String {
     let name = if object.horizons_id.is_some() {
         data_name(catalog, &object.name)
     } else {
-        object.name.clone()
+        legible(&object.name)
     };
     if is_cluster(object) {
         cluster_name(catalog, &name, false)
@@ -236,6 +251,7 @@ pub fn is_listed(object: &Object, categories: &CategoryRegistry) -> bool {
         .get(&object.category)
         .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
     !test_mass
+        || is_real_visitor(object)
         || (object.horizons_id.is_none() && matches!(object.provenance, Provenance::Created { .. }))
 }
 

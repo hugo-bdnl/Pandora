@@ -40,6 +40,8 @@ pub mod surfaces;
 pub mod survivor;
 pub mod system_report;
 pub mod unmapped;
+pub mod visitor_eval;
+pub mod visitor_scene;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};
 pub use pandora_model::emission::{TEMPERATURE_SUN_NOMINAL_K, luminosity_w};

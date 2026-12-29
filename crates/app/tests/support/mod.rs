@@ -53,6 +53,21 @@ impl Fixture {
         }
     }
 
+    /// Comme [`Self::load`], avec les visiteurs interstellaires réels, comme le produit.
+    pub fn load_with_visitors() -> Self {
+        let base = Self::load();
+        let data = pandora_data::load(&base.root)
+            .expect("données")
+            .with_visitors(&base.root)
+            .expect("visiteurs");
+        let data = Arc::new(data);
+        Self {
+            body_names: pandora_ui::body_names(&data),
+            data,
+            ..base
+        }
+    }
+
     /// Monde du produit (`ProductSource::new`) : 14 corps, et l'échantillon (ou le jeu) de masses-tests si demandé.
     pub fn world(&self, with_test_masses: bool) -> World {
         self.world_at(with_test_masses, T0_TDB_S)

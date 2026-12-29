@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use pandora_events::{EventLog, Registries};
 use pandora_model::{EventId, ObjectId, Selection};
 use pandora_ui::creator::{BodyInfo, CreatorEvaluation, Draft, HostFeed};
-use pandora_ui::{EventStatusesView, Ui};
+use pandora_ui::{EventStatusesView, Ui, VisitorAnswer, VisitorDraft};
 use pandora_world::PublishView;
 
 use crate::creator_eval::{
@@ -18,6 +18,7 @@ use crate::creator_eval::{
 use crate::creator_preview::OrbitPreview;
 use crate::disruption_host::DisruptionHost;
 use crate::supernova_host::SupernovaHost;
+use crate::visitor_eval::evaluate_visitor_at;
 
 /// Quand le temps défile ou que le monde avance, une saisie inchangée est réévaluée au plus à cette période.
 const REFRESH: Duration = Duration::from_millis(250);
@@ -26,6 +27,7 @@ struct Job {
     view: Arc<PublishView>,
     t_tdb_s: f64,
     draft: Option<Draft>,
+    visitor: Option<VisitorDraft>,
     /// Corps sélectionné, pour le panneau.
     selected: Option<ObjectId>,
 }
@@ -33,6 +35,7 @@ struct Job {
 #[derive(Default)]
 struct Done {
     evaluation: Option<(CreatorEvaluation, Option<OrbitPreview>)>,
+    visitor: Option<(VisitorAnswer, Option<OrbitPreview>)>,
     equilibrium: Option<Equilibrium>,
     lit: Option<(ObjectId, bool)>,
 }
@@ -41,6 +44,7 @@ struct Done {
 #[derive(Clone, Default)]
 struct Sent {
     revision: Option<u64>,
+    visitor: Option<u64>,
     selected: Option<ObjectId>,
     /// Référence faible : la vue n'est pas gardée en vie, mais son adresse ne peut pas resservir pour une autre (sinon,
     /// en pause, un monde changé passerait pour le même).
@@ -51,6 +55,7 @@ struct Sent {
 impl Sent {
     fn same(&self, other: &Self) -> bool {
         self.revision == other.revision
+            && self.visitor == other.visitor
             && self.selected == other.selected
             && self.view.ptr_eq(&other.view)
             && self.t_bits == other.t_bits
@@ -63,8 +68,14 @@ fn run(registries: Arc<Registries>, jobs: Receiver<Job>, done: Sender<Done>) {
         while let Ok(newer) = jobs.try_recv() {
             job = newer;
         }
+        // Le visiteur s'évalue à la date de son événement : son contexte est le sien.
+        let visitor = job
+            .visitor
+            .as_ref()
+            .map(|d| evaluate_visitor_at(d, &job.view, &registries, job.t_tdb_s));
         let out = with_context(&job.view, &registries, job.t_tdb_s, |ctx| Done {
             evaluation: job.draft.as_ref().map(|d| evaluate_draft(d, ctx)),
+            visitor,
             equilibrium: job.selected.and_then(|id| equilibrium_of(id, ctx)),
             lit: job.selected.map(|id| (id, lit_by_two_stars(id, ctx))),
         });
@@ -99,6 +110,7 @@ pub struct CreatorHost {
     sent: Sent,
     sent_at: Option<Instant>,
     evaluation: Option<CreatorEvaluation>,
+    visitor: Option<VisitorAnswer>,
     equilibrium: Option<Equilibrium>,
     preview: Option<OrbitPreview>,
     revisions: u64,
@@ -128,6 +140,7 @@ impl CreatorHost {
             sent: Sent::default(),
             sent_at: None,
             evaluation: None,
+            visitor: None,
             equilibrium: None,
             preview: None,
             revisions: 0,
@@ -149,6 +162,7 @@ impl CreatorHost {
             sent: Sent::default(),
             sent_at: None,
             evaluation: None,
+            visitor: None,
             equilibrium: None,
             preview: None,
             revisions: 0,
@@ -200,6 +214,12 @@ impl CreatorHost {
             };
             self.equilibrium = done.equilibrium.or(self.equilibrium.take());
             self.lit = done.lit.or(self.lit);
+            if let Some((answer, preview)) = done.visitor
+                && self.sent.visitor.is_some()
+            {
+                self.visitor = Some(answer);
+                self.set_preview(preview);
+            }
             let Some((evaluation, preview)) = done.evaluation else {
                 continue;
             };
@@ -221,6 +241,7 @@ impl CreatorHost {
             self.supernova
                 .before_ui(ui, input.view.as_ref(), selected, registries, input.t_tdb_s);
         }
+        ui.set_visitor_feed(self.visitor.clone(), self.lost);
         ui.set_feed(HostFeed {
             evaluation: self.evaluation.clone(),
             body: self.body(input),
@@ -232,10 +253,17 @@ impl CreatorHost {
     /// Après l'interface : la saisie de cette image part à l'évaluation, si elle ou le monde a changé.
     pub fn after_ui(&mut self, ui: &Ui, input: &FrameInput<'_>) {
         let draft = ui.creator_draft();
+        let visitor = ui.visitor_draft();
         // Un champ illisible garde le dernier aperçu ; la fermeture du formulaire le retire.
         if !ui.creator_open() {
             self.sent.revision = None;
             self.evaluation = None;
+        }
+        if !ui.visitor_form_open() {
+            self.sent.visitor = None;
+            self.visitor = None;
+        }
+        if !ui.creator_open() && !ui.visitor_form_open() {
             self.set_preview(None);
         }
         let Some(view) = &input.view else {
@@ -244,16 +272,19 @@ impl CreatorHost {
         let selected = input
             .selected_object()
             .filter(|id| view.objects().get(*id).is_some());
-        if draft.is_none() && selected.is_none() {
+        if draft.is_none() && visitor.is_none() && selected.is_none() {
             return;
         }
         let next = Sent {
             revision: draft.map(|d| d.revision),
+            visitor: visitor.map(|d| d.revision),
             selected,
             view: Arc::downgrade(view),
             t_bits: input.t_tdb_s.to_bits(),
         };
-        let asked = next.revision != self.sent.revision || next.selected != self.sent.selected;
+        let asked = next.revision != self.sent.revision
+            || next.visitor != self.sent.visitor
+            || next.selected != self.sent.selected;
         let moved = !next.same(&self.sent) && self.sent_at.is_none_or(|at| at.elapsed() >= REFRESH);
         if !(asked || moved) {
             return;
@@ -262,6 +293,7 @@ impl CreatorHost {
             view: Arc::clone(view),
             t_tdb_s: input.t_tdb_s,
             draft: draft.cloned(),
+            visitor: visitor.cloned(),
             selected,
         };
         if self.jobs.send(job).is_ok() {

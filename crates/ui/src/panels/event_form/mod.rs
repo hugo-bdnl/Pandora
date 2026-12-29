@@ -21,6 +21,7 @@ pub mod spawn;
 mod spawn_aid;
 mod spawn_input;
 pub mod supernova;
+pub mod visitor;
 mod watch;
 pub mod when;
 
@@ -38,6 +39,7 @@ use crate::event_index::EventIndex;
 use crate::names::is_cluster;
 use crate::supernova::{Request as SupernovaRequest, SupernovaFeed};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
+use crate::visitor::{VisitorAnswer, VisitorDraft};
 
 pub use number::parse_number;
 pub use refusal::{Field, FormRefusal, Reason};
@@ -81,6 +83,8 @@ pub enum FormRequest {
     Destroy(ObjectId),
     /// Créer une étoile ou une planète de la liste de D154 (spec 005 P1, P2).
     Create(CreatorKind),
+    /// Créer un visiteur interstellaire (EF-39).
+    Visitor,
 }
 
 fn request_id() -> egui::Id {
@@ -104,6 +108,7 @@ pub enum Form {
     Advance(advance::AdvanceState),
     Disrupt(disrupt::DisruptState),
     Supernova(supernova::SupernovaState),
+    Visitor(Box<visitor::VisitorState>),
 }
 
 /// Pause du temps mise par le formulaire (D76) et ce qui l'annule.
@@ -124,6 +129,8 @@ pub struct FormState {
     pause: PauseTracking,
     watches: Vec<ImpactWatch>,
     refusal: Option<FormRefusal>,
+    /// Saisie jugée par `refusal` (formulaires d'astre et de visiteur) : une autre saisie l'efface.
+    refused_input: Option<String>,
     /// Notices de l'image précédente : sert à reconnaître un `Rejected` arrivé depuis (A-37).
     seen_notices: Vec<HostNoticeView>,
     /// Ce que l'hôte sait du corps sélectionné et répond à la saisie du créateur.
@@ -176,6 +183,7 @@ fn build(
         FormRequest::Disrupt(id) => Form::Disrupt(disrupt::DisruptState::new(exists(id)?)),
         FormRequest::Destroy(id) => Form::Disrupt(disrupt::DisruptState::destroy(exists(id)?)),
         FormRequest::Supernova(id) => Form::Supernova(supernova::SupernovaState::new(exists(id)?)),
+        FormRequest::Visitor => Form::Visitor(Box::new(visitor::VisitorState::new(view, catalog))),
         FormRequest::Advance(target) => Form::Advance(advance::AdvanceState::new(view, target)),
     })
 }
@@ -320,8 +328,47 @@ impl FormState {
         }
     }
 
+    /// Saisie d'un visiteur à évaluer par l'hôte.
+    pub fn visitor_draft(&self) -> Option<&VisitorDraft> {
+        match &self.form {
+            Some(Form::Visitor(state)) => state.draft(),
+            _ => None,
+        }
+    }
+
+    /// Réponse de l'hôte à la saisie d'un visiteur, avant l'image.
+    pub fn set_visitor_feed(&mut self, answer: Option<VisitorAnswer>, evaluator_lost: bool) {
+        if let Some(Form::Visitor(state)) = &mut self.form {
+            state.answer = answer;
+            state.evaluator_lost = evaluator_lost;
+        }
+    }
+
+    fn refresh_visitor(&mut self, view: &UiView<'_>) {
+        let Some(Form::Visitor(state)) = &mut self.form else {
+            return;
+        };
+        let before = state.draft().map(|d| d.revision);
+        state.refresh(view, &mut self.revisions);
+        let new_input = before != state.draft().map(|d| d.revision);
+        if new_input && self.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::NewWarning) {
+            self.refusal = None;
+        }
+    }
+
+    /// Un refus affiché ne survit pas à la saisie qu'il jugeait.
+    fn drop_outdated_refusal(&mut self) {
+        let judged = self.refused_input.is_some() && self.refusal.is_some();
+        if judged && self.form.as_ref().and_then(typed_input) != self.refused_input {
+            self.refusal = None;
+            self.refused_input = None;
+        }
+    }
+
     /// Range la réponse de l'hôte dans le formulaire du créateur et recalcule sa saisie.
     pub fn refresh_creator(&mut self, view: &UiView<'_>) {
+        self.drop_outdated_refusal();
+        self.refresh_visitor(view);
         let Some(Form::Creator(state)) = &mut self.form else {
             return;
         };
@@ -359,6 +406,16 @@ impl FormState {
     /// Une demande de validation attend-elle la réponse, désormais arrivée ? Une saisie ou une date différente de
     /// celle de l'appui l'annule.
     fn pending_submit_ready(&mut self) -> bool {
+        if let Some(Form::Visitor(state)) = &mut self.form {
+            let Some((revision, when)) = &state.pending else {
+                return false;
+            };
+            if state.draft().map(|d| d.revision) != Some(*revision) || *when != state.when {
+                state.pending = None;
+                return false;
+            }
+            return state.evaluator_lost || state.current_answer().is_some();
+        }
         let Some(Form::Creator(state)) = &mut self.form else {
             return false;
         };
@@ -374,13 +431,23 @@ impl FormState {
 
     /// Début d'image : les avertissements dessinés jusqu'ici sont ceux que l'utilisateur a pu lire.
     fn note_seen(&mut self) {
+        if let Some(Form::Visitor(state)) = &mut self.form {
+            state.seen.clone_from(&state.shown);
+        }
         if let Some(Form::Creator(state)) = &mut self.form {
             state.seen.clone_from(&state.shown);
         }
     }
 
     /// La validation apporterait-elle un avertissement jamais affiché ?
-    fn unseen_warning(&self) -> bool {
+    fn unseen_warning(&self, view: &UiView<'_>, catalog: Option<&Catalog>) -> bool {
+        if let (Some(Form::Visitor(s)), Some(catalog)) = (&self.form, catalog)
+            && let Some(Ok(a)) = s.current_answer().map(|a| &a.result)
+        {
+            return visitor::draw::warnings(s, a, view, catalog)
+                .iter()
+                .any(|w| !s.seen.contains(w));
+        }
         matches!(&self.form, Some(Form::Creator(s))
             if creator::model::alerts(s).iter().any(|a| !s.seen.contains(a)))
     }
@@ -504,6 +571,7 @@ impl FormState {
             Some(Form::Creator(s)) => creator::payload::submission(s, view),
             Some(Form::Disrupt(s)) => disrupt::submission(s, view),
             Some(Form::Supernova(s)) => supernova::submission(s, view),
+            Some(Form::Visitor(s)) => visitor::submission(s, view),
             Some(Form::Advance(_)) | None => {
                 Err(FormRefusal::new(Field::Form, Reason::NothingChanged))
             }
@@ -513,6 +581,15 @@ impl FormState {
     /// Valide le formulaire. Refus : message gardé pour la fenêtre, aucune commande, le formulaire reste ouvert.
     /// Succès : commandes du § 2.4 (reprise du temps comprise), formulaire fermé.
     pub fn submit(&mut self, view: &UiView<'_>) -> Result<Vec<UiCommand>, FormRefusal> {
+        self.submit_in(view, None)
+    }
+
+    /// [`Self::submit`] avec la langue affichée : les avertissements d'un visiteur jamais lus redemandent un appui.
+    fn submit_in(
+        &mut self,
+        view: &UiView<'_>,
+        catalog: Option<&Catalog>,
+    ) -> Result<Vec<UiCommand>, FormRefusal> {
         // Une avance n'est pas un événement : pas de reprise du temps, l'hôte la refuserait pendant l'avance.
         if let Some(Form::Advance(state)) = &self.form {
             let done = advance::command(state, view);
@@ -524,7 +601,7 @@ impl FormState {
         }
         self.refresh_creator(view);
         let submission = match self.submission(view).and_then(|s| {
-            if self.unseen_warning() {
+            if self.unseen_warning(view, catalog) {
                 Err(FormRefusal::new(Field::Form, Reason::NewWarning))
             } else {
                 Ok(s)
@@ -533,6 +610,12 @@ impl FormState {
             Ok(submission) => submission,
             Err(refusal) => {
                 let pending = refusal.reason == Reason::Pending;
+                if let Some(Form::Visitor(state)) = &mut self.form {
+                    state.pending = state
+                        .draft()
+                        .filter(|_| pending)
+                        .map(|d| (d.revision, state.when.clone()));
+                }
                 if let Some(Form::Creator(state)) = &mut self.form {
                     state.pending = state
                         .draft()
@@ -541,6 +624,7 @@ impl FormState {
                 }
                 // En attente de l'hôte : rien à dire, la commande partira avec sa réponse.
                 self.refusal = (!pending).then(|| refusal.clone());
+                self.refused_input = self.form.as_ref().and_then(typed_input);
                 return Err(refusal);
             }
         };
@@ -558,6 +642,50 @@ impl FormState {
         self.refusal = None;
         self.pause = PauseTracking::default();
         Ok(commands)
+    }
+}
+
+/// Ce que l'utilisateur a saisi dans le formulaire d'astre ou de visiteur, pour reconnaître un changement.
+fn typed_input(form: &Form) -> Option<String> {
+    match form {
+        Form::Visitor(s) => Some(format!(
+            "{:?}{:?}",
+            (&s.name, &s.v_inf, &s.longitude, &s.latitude, &s.periapsis),
+            (
+                &s.passage,
+                &s.side,
+                &s.diameter,
+                &s.density,
+                s.centre,
+                s.pair,
+                &s.when
+            ),
+        )),
+        Form::Creator(s) => Some(format!(
+            "{:?}{:?}",
+            (
+                &s.kind,
+                &s.name,
+                &s.mass,
+                &s.ice,
+                &s.gas,
+                &s.linked,
+                &s.placement,
+                s.centre,
+                s.pair
+            ),
+            (
+                &s.plane,
+                &s.orbit,
+                s.reference,
+                &s.frame,
+                &s.position,
+                &s.velocity,
+                &s.isolated,
+                &s.when
+            ),
+        )),
+        _ => None,
     }
 }
 
@@ -635,7 +763,7 @@ pub fn show(
     commands.extend(state.drop_if_target_gone(view));
     state.refresh_creator(view);
     if state.pending_submit_ready() {
-        commands.extend(state.submit(view).unwrap_or_default());
+        commands.extend(state.submit_in(view, Some(catalog)).unwrap_or_default());
     }
     // Le temps est en pause : le refus « pause requise » est levé.
     if view.paused && state.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::PauseForState) {
@@ -657,7 +785,7 @@ pub fn show(
             commands.push(UiCommand::Pause(true));
         }
         Action::Cancel => commands.extend(state.close()),
-        Action::Submit => commands.extend(state.submit(view).unwrap_or_default()),
+        Action::Submit => commands.extend(state.submit_in(view, Some(catalog)).unwrap_or_default()),
     }
     // Les champs tapés dans cette image : la saisie à évaluer est à jour quand l'hôte la lit.
     state.refresh_creator(view);
@@ -683,6 +811,10 @@ pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
         if tx29(ui.button(catalog.tr(label, &[])), catalog).clicked() {
             request_open(ui.ctx(), FormRequest::Spawn(body));
         }
+    }
+    let visitor = catalog.tr(pandora_i18n::keys::visitor::CREATE, &[]);
+    if tx29(ui.button(visitor), catalog).clicked() {
+        request_open(ui.ctx(), FormRequest::Visitor);
     }
     let advanced = egui::CollapsingHeader::new(catalog.tr(keys::FORM_FIDELITY_ADVANCED, &[]))
         .id_salt("ui-form-advanced")

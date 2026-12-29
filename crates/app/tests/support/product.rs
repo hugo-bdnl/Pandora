@@ -13,7 +13,7 @@ use egui_winit::egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 
 use pandora_app::advance_host::AdvanceHost;
 use pandora_app::creator_host::{CreatorHost, FrameInput};
-use pandora_app::dispatch::{DispatchState, TimeContext, dispatch};
+use pandora_app::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use pandora_app::notice_queue;
 use pandora_app::product_events::EventsCache;
 use pandora_app::product_file::scenario_config;
@@ -48,6 +48,8 @@ pub struct Product<'a> {
     pub events: EventsCache,
     pub selected: Option<ObjectId>,
     pub notices: Vec<HostNoticeView>,
+    /// Actions demandées à la caméra, dans l'ordre.
+    pub camera: Vec<CameraAction>,
     /// Textes à l'écran à la dernière image, et le nœud de chacun.
     pub screen: Vec<(String, NodeId)>,
     /// Taille de la fenêtre, points.
@@ -58,7 +60,11 @@ pub struct Product<'a> {
 
 impl<'a> Product<'a> {
     pub fn paused(fx: &'a Fixture) -> Self {
-        let host = fx.host(false);
+        Self::on(fx, fx.host(false))
+    }
+
+    /// [`Self::paused`] sur un hôte déjà lancé.
+    pub fn on(fx: &'a Fixture, host: HostHandle) -> Self {
         host.set_scenario_config(scenario_config());
         host.send(HostCommand::Pause(false)).expect("reprise");
         until("le monde calcule en avance", || {
@@ -71,7 +77,12 @@ impl<'a> Product<'a> {
         Self {
             fx,
             host,
-            ui: Ui::new(Catalog::new(Lang::En).expect("catalogue")),
+            ui: {
+                let mut ui = Ui::new(Catalog::new(Lang::En).expect("catalogue"));
+                ui.set_visitors(pandora_ui::visitor::catalog(&fx.data));
+                ui
+            },
+            camera: Vec::new(),
             ctx,
             creator: CreatorHost::new(Arc::clone(&fx.registries)),
             advance: AdvanceHost::default(),
@@ -97,6 +108,7 @@ impl<'a> Product<'a> {
             }
             let done = dispatch(&DispatchState::default(), command, Path::new("user"), &time);
             assert!(done.notices.is_empty(), "{:?}", done.notices);
+            self.camera.extend(done.camera);
             for order in done.host {
                 self.host.send(order).expect("ordre");
             }

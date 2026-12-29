@@ -56,6 +56,7 @@ use crate::product_ui::{KeptSelection, SelectedCache, progress_after, utc_of};
 use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
 use crate::surfaces::{self, SurfaceManager};
 use crate::survivor::{hand_over, lost_body};
+use crate::visitor_scene::{add_visitor_samples, remove_visitor_samples};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -259,7 +260,16 @@ impl LoadedWorld {
     ) -> Result<Self, String> {
         let data_root =
             pandora_data::locate_root(Some(root), exe_dir).map_err(|e| e.to_string())?;
-        let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
+        let loaded = pandora_data::load(&data_root).map_err(|e| e.to_string())?;
+        // Visiteurs interstellaires réels (EF-38). Pas dans les bancs de mesure : leurs scènes restent comparables aux
+        // campagnes passées.
+        let data = Arc::new(if load_scene || e21.is_some() {
+            loaded
+        } else {
+            loaded
+                .with_visitors(&data_root)
+                .map_err(|e| e.to_string())?
+        });
         // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
         // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
         // Mode de mesure `--load-scene` : ni jeu ni repli, les masses-tests sont celles de la scène de charge.
@@ -401,6 +411,8 @@ impl ProductSource {
             std::fs::read_to_string(root.join("assets").join("LICENSES.md")).unwrap_or_default();
         let map_table =
             crate::unmapped::MapTable::load(&root.join("assets").join("textures"), &credits);
+        let mut interface = Ui::new(catalog.clone());
+        interface.set_visitors(pandora_ui::visitor::catalog(&data));
         Ok(Self {
             map_table,
             unmapped: crate::unmapped::UnmappedTracker::default(),
@@ -420,7 +432,7 @@ impl ProductSource {
             warned_invalid: HashSet::new(),
             lost_body: None,
             kept_selection: KeptSelection::default(),
-            ui: Ui::new(catalog.clone()),
+            ui: interface,
             egui_ctx,
             egui_state,
             state: DispatchState::default(),
@@ -865,10 +877,12 @@ impl FrameSource for ProductSource {
             let _zone = step_zone("next.file_flow");
             self.step_file_flow(window)?;
         }
-        let (frame_state, clamped, stale) = {
+        let (mut frame_state, clamped, stale) = {
             let _zone = step_zone("next.fetch_frame");
             self.fetch_frame()?
         };
+        // Retirés avant de rendre l'image à l'hôte.
+        let visitors = add_visitor_samples(&mut frame_state, self.host()?);
         let shown_tdb_s = frame_state.t_tdb_s;
         let (rig, nav) = {
             let _zone = step_zone("next.update_camera");
@@ -937,6 +951,7 @@ impl FrameSource for ProductSource {
         view.exposure_bias_ev = self.state.exposure_bias_ev;
         // Pipeline d'une image : la suivante est demandée maintenant, l'échantillonnage tourne pendant la
         // synchronisation. `frame_state` revient intacte dans `self.frame` (même tampons).
+        remove_visitor_samples(&mut frame_state, &visitors);
         self.frame = frame_state;
         request_next_frame(self.host()?);
         Ok(SourceFrame {

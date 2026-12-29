@@ -27,9 +27,10 @@ use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::reports::{self, ReportsPanelState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
-use crate::panels::{credits, file_menu, inspector, notices, supernova_report, time};
+use crate::panels::{credits, file_menu, inspector, notices, supernova_report, time, visitor_card};
 use crate::planet_mass::PlanetMasses;
 use crate::supernova::{Request as SupernovaRequest, SupernovaFeed};
+use crate::visitor::{PendingFlyby, VisitorAnswer, VisitorDraft, VisitorEntry};
 
 /// Étoile sélectionnée : source via `record.source` (EF-44).
 #[derive(Debug, Clone, Copy)]
@@ -219,6 +220,12 @@ pub struct Ui {
     advance: Option<AdvanceProgress>,
     /// Date d'arrivée du formulaire « Avancer… » à la dernière image.
     advance_target: Option<f64>,
+    /// Visiteurs des données, fournis une fois par `app`.
+    visitors: Vec<VisitorEntry>,
+    /// Fiche ouverte d'un visiteur absent de la partie (TX-62).
+    absent_visitor: Option<visitor_card::AbsentState>,
+    /// « Voir le passage » en attente de sa date.
+    flyby: Option<PendingFlyby>,
 }
 
 /// Ajoute, en dernier recours du texte courant, la police à chasse fixe qu'egui embarque déjà (Hack) : elle seule a le
@@ -280,6 +287,9 @@ impl Ui {
             actual_speed: time::ActualSpeed::default(),
             advance: None,
             advance_target: None,
+            visitors: Vec::new(),
+            absent_visitor: None,
+            flyby: None,
         }
     }
 
@@ -294,6 +304,29 @@ impl Ui {
         self.advance = feed.progress;
         self.form
             .set_advance_info(feed.estimates, feed.departure_tdb_s);
+    }
+
+    /// Visiteurs des données : une partie d'avant leur ajout les trouve encore (TX-62).
+    pub fn set_visitors(&mut self, visitors: Vec<VisitorEntry>) {
+        self.visitors = visitors;
+    }
+
+    /// Réponse de l'hôte à la saisie d'un visiteur. Avant `frame`.
+    pub fn set_visitor_feed(&mut self, answer: Option<VisitorAnswer>, evaluator_lost: bool) {
+        self.form.set_visitor_feed(answer, evaluator_lost);
+    }
+
+    /// Saisie d'un visiteur à évaluer (après `frame`).
+    pub fn visitor_draft(&self) -> Option<&VisitorDraft> {
+        self.form.visitor_draft()
+    }
+
+    /// Le formulaire d'un visiteur est-il ouvert (même avec un champ illisible) ?
+    pub fn visitor_form_open(&self) -> bool {
+        matches!(
+            self.form.form(),
+            Some(crate::panels::event_form::Form::Visitor(_))
+        )
     }
 
     /// Ce que l'hôte sait de la rupture : astre qui l'offre, prévision. Avant `frame`.
@@ -425,13 +458,16 @@ impl Ui {
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
         install_superscript_font(ctx);
         crate::advance::set_locked(ctx, self.advance.is_some());
-        self.search_cache = std::mem::take(&mut self.search_cache).refreshed(
+        // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
+        self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
+        let predates = crate::visitor::predates_visitors(view, &self.events);
+        let absent: &[VisitorEntry] = if predates { &self.visitors } else { &[] };
+        self.search_cache = std::mem::take(&mut self.search_cache).refreshed_with(
             view.objects,
             view.categories,
             &self.catalog,
+            absent,
         );
-        // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
-        self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
         // Les lignes de lunes (3b) sont tirées du journal : leurs fermetures sont jugées contre elles aussi.
         let mut known = view.notices.to_vec();
         known.extend(notices::derived_notices(view, &self.events));
@@ -441,6 +477,7 @@ impl Ui {
         let mut commands = self.top_bar(ctx, view);
         commands.extend(self.notices_panel(ctx, view));
         commands.extend(self.inspector_panel(ctx, view));
+        self.absent_panel(ctx, view, predates);
         commands.extend(self.time_panel(ctx, view));
         commands.extend(self.view_panel(ctx, view));
         commands.extend(crate::marker_labels::show(
@@ -500,8 +537,77 @@ impl Ui {
         let demo_commands = self.demo_step(ctx, view, &commands);
         commands.extend(impact_pause);
         commands.extend(demo_commands);
+        let flyby_commands = self.flyby_step(ctx, view, &commands);
+        commands.extend(flyby_commands);
         self.retire_stale_confirmations(&commands, view);
         commands
+    }
+
+    /// « Voir le passage » (P4) : la demande d'une fiche, puis le suivi à l'arrivée.
+    fn flyby_step(
+        &mut self,
+        ctx: &egui::Context,
+        view: &UiView<'_>,
+        user: &[UiCommand],
+    ) -> Vec<UiCommand> {
+        let (next, commands) = match crate::visitor::take_flyby_request(ctx) {
+            Some((flyby, confirmed)) => flyby.request(view, confirmed),
+            None => match self.flyby.take() {
+                Some(pending) => pending.step(view, user, &self.dismissed),
+                None => (None, Vec::new()),
+            },
+        };
+        self.flyby = next;
+        commands
+    }
+
+    /// Un choix de recherche qui désigne un visiteur absent ouvre sa fiche au lieu d'un vol.
+    fn open_absent(&mut self, view: &UiView<'_>, chosen: Vec<UiCommand>) -> Vec<UiCommand> {
+        let absent = chosen.iter().find_map(|c| match c {
+            UiCommand::FlyTo(id) if view.objects.get(*id).is_none() => {
+                self.visitors.iter().find(|v| v.id == *id)
+            }
+            _ => None,
+        });
+        match absent {
+            Some(entry) => {
+                self.absent_visitor = Some(visitor_card::AbsentState {
+                    entry: entry.clone(),
+                    confirming: false,
+                    over: view.selected,
+                });
+                vec![UiCommand::Select(None)]
+            }
+            None => {
+                if !chosen.is_empty() {
+                    self.absent_visitor = None;
+                }
+                chosen
+            }
+        }
+    }
+
+    /// La fiche d'un visiteur absent prend la place de celle du corps.
+    fn absent_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>, predates: bool) {
+        // Un autre corps sélectionné, ou les visiteurs revenus avec le vrai ciel : la fiche n'a plus d'objet.
+        let over = self.absent_visitor.as_ref().and_then(|a| a.over);
+        if (view.selected.is_some() && view.selected != over) || !predates {
+            self.absent_visitor = None;
+        }
+        let Some(mut state) = self.absent_visitor.take() else {
+            return;
+        };
+        let keep = framed(
+            ctx,
+            "ui-absent-visitor",
+            egui::Align2::RIGHT_TOP,
+            [-MARGIN, TOP_BAR_HEIGHT + MARGIN],
+            |ui| {
+                ui.set_width(INSPECTOR_WIDTH);
+                visitor_card::show(ui, &mut state, view, &self.catalog)
+            },
+        );
+        self.absent_visitor = keep.then_some(state);
     }
 
     /// D83 : `PlayDemo` démarre le directeur ; toute commande de l'utilisateur sur le temps, la caméra ou les
@@ -556,7 +662,7 @@ impl Ui {
 
     /// Recherche à gauche ; langue et crédits à droite.
     fn top_bar(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let mut commands = framed(
+        let chosen_hit = framed(
             ctx,
             "ui-search",
             egui::Align2::LEFT_TOP,
@@ -571,6 +677,7 @@ impl Ui {
                 )
             },
         );
+        let mut commands = self.open_absent(view, chosen_hit);
         let lang_before = self.catalog.lang();
         let mut open_credits = false;
         let mut chosen = None;

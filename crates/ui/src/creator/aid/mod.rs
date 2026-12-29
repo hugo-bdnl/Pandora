@@ -7,6 +7,7 @@ pub mod draw;
 pub mod sentence;
 pub mod shapes;
 pub mod slider;
+pub mod visitor;
 
 use pandora_i18n::keys::aid as tx;
 use pandora_i18n::{Arg, Catalog, Lang};
