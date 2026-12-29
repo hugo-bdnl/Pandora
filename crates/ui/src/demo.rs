@@ -346,6 +346,7 @@ impl DemoDirector {
                     | UiCommand::SubmitNow { .. }
                     | UiCommand::Cancel(_)
                     | UiCommand::FlyTo(_)
+                    | UiCommand::FrameVisitor(_)
                     | UiCommand::SetCameraMode(_)
                     | UiCommand::SaveGame
                     | UiCommand::LoadGame

@@ -56,6 +56,7 @@ use crate::product_ui::{KeptSelection, SelectedCache, progress_after, utc_of};
 use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
 use crate::surfaces::{self, SurfaceManager};
 use crate::survivor::{hand_over, lost_body};
+use crate::visitor_line::{VisitorLine, framed_rig};
 use crate::visitor_scene::{add_visitor_samples, remove_visitor_samples};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
@@ -170,6 +171,7 @@ pub struct ProductSource {
     light: ViewLight,
     registries: Arc<Registries>,
     rig: CameraRig,
+    visitor_line: VisitorLine,
     /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
     started: bool,
     /// Dernière altitude finie fournie par la caméra (m) : 0 tant qu'aucune image n'a eu de cible.
@@ -426,6 +428,7 @@ impl ProductSource {
             data,
             registries,
             rig: CameraRig::new(initial),
+            visitor_line: VisitorLine::default(),
             started: false,
             last_altitude_m: 0.0,
             input: InputAccumulator::new(),
@@ -800,6 +803,14 @@ impl ProductSource {
             commands = self.ui.frame(ui.ctx(), &view);
         });
         self.creator.after_ui(&self.ui, &creator_input);
+        // La trajectoire du visiteur sélectionné ; un formulaire de création garde la ligne pour lui.
+        self.visitor_line.update(
+            host,
+            creator_input.log,
+            next_state.selected,
+            shown_tdb_s,
+            self.ui.creator_open() || self.ui.visitor_form_open(),
+        );
         self.egui_state
             .handle_platform_output(window, output.platform_output);
         let pixels_per_point = output.pixels_per_point;
@@ -850,6 +861,11 @@ impl ProductSource {
             self.started = started_after(self.started, done.camera.as_ref());
             match done.camera {
                 Some(CameraAction::FlyTo(id)) => rig = rig.fly_to(id),
+                Some(CameraAction::FrameVisitor(id)) => {
+                    let t = self.t_present_tdb_s;
+                    let host = self.host.as_ref().ok_or("hôte de simulation arrêté")?;
+                    rig = framed_rig(&rig, host, &self.events.log, id, t);
+                }
                 Some(CameraAction::Mode(mode)) => rig = rig.with_mode(mode),
                 None => {}
             }
@@ -863,6 +879,7 @@ impl ProductSource {
 impl FrameSource for ProductSource {
     fn orbit_preview(&self) -> Option<crate::preview_bridge::PreviewSource<'_>> {
         ProductSource::orbit_preview(self)
+            .or_else(|| self.visitor_line.preview())
             .map(|p| crate::preview_bridge::preview_source(p, self.host.as_ref()))
     }
 

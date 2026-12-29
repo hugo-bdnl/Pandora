@@ -47,6 +47,8 @@ impl Default for DispatchState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CameraAction {
     FlyTo(ObjectId),
+    /// Vue du passage d'un visiteur (D199).
+    FrameVisitor(ObjectId),
     Mode(CameraModeRequest),
 }
 
@@ -295,6 +297,7 @@ pub fn dispatch(
         UiCommand::Cancel(id) => host.push(HostCommand::Cancel(id)),
         UiCommand::Select(selection) => next.selected = selection,
         UiCommand::FlyTo(id) => camera = Some(CameraAction::FlyTo(id)),
+        UiCommand::FrameVisitor(id) => camera = Some(CameraAction::FrameVisitor(id)),
         UiCommand::SetCameraMode(mode) => {
             next.camera_mode = mode;
             camera = Some(CameraAction::Mode(mode));

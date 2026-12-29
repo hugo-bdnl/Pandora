@@ -8,16 +8,22 @@ mod support;
 
 use egui_winit::egui;
 use pandora_app::creator_eval::with_context;
-use pandora_app::creator_preview::OrbitPreview;
+use pandora_app::creator_preview::{OrbitPreview, PreviewCentre};
 use pandora_app::dispatch::CameraAction;
+use pandora_app::preview_bridge::gm_of;
 use pandora_app::product_camera::nav_targets;
 use pandora_app::visitor_eval::evaluate_visitor_at;
+use pandora_app::visitor_line::framed_rig;
 use pandora_app::visitor_scene::{add_visitor_samples, remove_visitor_samples};
 use pandora_content::creator::evaluate_visitor;
+use pandora_coords::UniversePos;
+use pandora_coords::glam::DVec3;
 use pandora_data::visitors::FIRST_VISITOR_OBJECT_ID;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{Fidelity, ObjectId};
 use pandora_navigation::{CameraMode, CameraRig, NavInput};
+use pandora_render::preview::curve::Lens;
+use pandora_sim::hyperbola::{Arrival, arrival_state, read_arrival};
 use pandora_ui::panels::event_form::when::WhenMode;
 use pandora_ui::panels::inspector::{InspectorModel, rows};
 use pandora_ui::{UiCommand, VisitorDraft, VisitorRefusal};
@@ -63,15 +69,33 @@ fn search(product: &mut Product<'_>, typed: &str) {
     assert_eq!(product.ui.search_text(), typed, "texte saisi");
 }
 
-/// La caméra du produit, image après image, jusqu'à suivre `id` : la cible n'existe que par l'échantillon ajouté.
-fn camera_follows(product: &Product<'_>, id: ObjectId) -> bool {
+const SIZE_1080P: [u32; 2] = [1920, 1080];
+
+fn idle() -> NavInput {
+    NavInput {
+        drag_px: [0.0; 2],
+        pan_px: [0.0; 2],
+        scroll: 0.0,
+        keys: Default::default(),
+        click_px: None,
+        viewport_px: SIZE_1080P,
+        cancel: false,
+    }
+}
+
+/// La caméra du produit après « Voir le passage » : en orbite autour du Soleil, qu'elle voit avec `id` hors de tout
+/// panneau, la trajectoire face à elle et tracée par `id`.
+fn assert_framed(product: &mut Product<'_>, id: ObjectId) {
+    product.size = egui::vec2(1920.0, 1080.0);
+    product.frame();
+    product.frame();
+    let t = product.host.present_tdb_s().0;
     let mut frame = FrameState {
         t_tdb_s: 0.0,
         objects: Vec::new(),
         test_mass_positions: Vec::new(),
         fidelity_by_region: Vec::new(),
     };
-    let t = product.host.present_tdb_s().0;
     assert!(product.host.latest_into(t, &mut frame), "image");
     let published = frame.objects.len();
     let added = add_visitor_samples(&mut frame, &product.host);
@@ -79,33 +103,87 @@ fn camera_follows(product: &Product<'_>, id: ObjectId) -> bool {
     assert!(frame.objects.windows(2).all(|w| w[0].id < w[1].id), "triés");
     let (targets, invalid) = nav_targets(&frame, 1.0);
     assert!(invalid.is_empty(), "{invalid:?}");
-    let view = pandora_coords::CameraView::looking_along(
+    let start = CameraRig::new(pandora_coords::CameraView::looking_along(
         pandora_model::galactic::solar_system_origin(),
-        pandora_coords::glam::DVec3::NEG_X,
-        pandora_coords::glam::DVec3::Z,
+        DVec3::NEG_X,
+        DVec3::Z,
         pandora_coords::DEFAULT_FOV_Y_RAD,
-    );
-    let idle = NavInput {
-        drag_px: [0.0; 2],
-        pan_px: [0.0; 2],
-        scroll: 0.0,
-        keys: Default::default(),
-        click_px: None,
-        viewport_px: [1920, 1080],
-        cancel: false,
-    };
-    let mut rig = CameraRig::new(view).fly_to(id);
-    for _ in 0..600 {
-        rig = rig.update(&idle, &targets, &[], 0.05).0;
-    }
+    ));
+    let rig = framed_rig(&start, &product.host, &product.events.log, id, t);
+    let rig = rig.update(&idle(), &targets, &[], 0.05).0;
+    assert_eq!(rig.mode(), CameraMode::Orbit { target: SUN }, "orbite");
     remove_visitor_samples(&mut frame, &added);
     assert_eq!(frame.objects.len(), published, "image rendue telle quelle");
-    matches!(rig.mode(), CameraMode::Orbit { target } | CameraMode::Follow { target } if target == id)
+
+    let camera = rig.view();
+    let lens = Lens::new(camera.orientation, camera.fov_y_rad, SIZE_1080P);
+    let px = |at: UniversePos| {
+        let seen = lens.to_view * UniversePos::delta_m(camera.position, at);
+        assert!(seen.z < 0.0, "devant la caméra");
+        let [x, y] = lens.to_px(seen);
+        egui::pos2(x as f32, y as f32)
+    };
+    let at = |body: ObjectId| product.host.state_of(body, t).expect("état").0.position;
+    let (sun, visitor) = (px(at(SUN)), px(at(id)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, product.size);
+    let panels: Vec<egui::Rect> = product.ctx.memory(|m| {
+        let layers = m.areas().visible_layer_ids();
+        layers.iter().filter_map(|l| m.area_rect(l.id)).collect()
+    });
+    // La couche de fond couvre tout l'écran : elle ne cache rien.
+    let panels: Vec<egui::Rect> = panels
+        .into_iter()
+        .filter(|p| !p.contains_rect(screen))
+        .collect();
+    assert!(panels.len() >= 4, "panneaux : {panels:?}");
+    for (name, point) in [("Soleil", sun), ("visiteur", visitor)] {
+        assert!(
+            screen.shrink(20.0).contains(point),
+            "{name} hors champ : {point:?}"
+        );
+        for panel in &panels {
+            assert!(
+                !panel.expand(8.0).contains(point),
+                "{name} caché : {point:?} {panel:?}"
+            );
+        }
+    }
+    assert!(
+        sun.distance(visitor) > 100.0,
+        "séparés : {sun:?} {visitor:?}"
+    );
+
+    // La ligne : ouverte, centrée sur le Soleil, par le visiteur, et vue de face.
+    let line = product.line.preview().expect("trajectoire tracée");
+    assert!(!line.closed);
+    assert_eq!(line.centre, PreviewCentre::Body(SUN));
+    let centre = at(SUN);
+    let shown: Vec<egui::Pos2> = line
+        .points_from_centre_m
+        .iter()
+        .map(|p| centre.try_add(DVec3::from_array(*p)).expect("finie"))
+        .filter(|p| (lens.to_view * UniversePos::delta_m(camera.position, *p)).z < 0.0)
+        .map(px)
+        .collect();
+    let nearest = shown
+        .iter()
+        .map(|p| p.distance(visitor))
+        .fold(f32::MAX, f32::min);
+    assert!(
+        nearest < 3.0,
+        "la ligne passe par le visiteur : {nearest} px"
+    );
+    assert!(shown.iter().filter(|p| screen.contains(**p)).count() > 100);
+    let forward = camera.orientation * DVec3::NEG_Z;
+    for p in line.points_from_centre_m.iter().step_by(64) {
+        let out = DVec3::from_array(*p).normalize().dot(forward).abs();
+        assert!(out < 0.01, "plan de face : {out}");
+    }
 }
 
 fn arrived(product: &mut Product<'_>, id: ObjectId) {
     let at = passage(product.fx, id);
-    let flown = CameraAction::FlyTo(id);
+    let flown = CameraAction::FrameVisitor(id);
     product.camera.clear();
     until("arrivée et suivi", || {
         product.frame();
@@ -130,7 +208,7 @@ fn p4_search_borisov_read_the_sheet_and_view_the_flyby() {
     let view = product.tr("ui-visitor-view-flyby");
     product.click(&view);
     arrived(&mut product, BORISOV);
-    assert!(camera_follows(&product, BORISOV));
+    assert_framed(&mut product, BORISOV);
     product.host.stop().expect("arrêt");
 }
 
@@ -147,7 +225,7 @@ fn ca248_each_real_visitor_is_found_and_reached() {
         let view = product.tr("ui-visitor-view-flyby");
         product.click(&view);
         arrived(&mut product, id);
-        assert!(camera_follows(&product, id), "{name}");
+        assert_framed(&mut product, id);
     }
     product.host.stop().expect("arrêt");
 }
@@ -180,7 +258,7 @@ fn ca248_a_modified_game_asks_before_the_flyby_and_a_removed_visitor_is_not_call
         !product
             .camera
             .iter()
-            .any(|c| *c == CameraAction::FlyTo(BORISOV)
+            .any(|c| *c == CameraAction::FrameVisitor(BORISOV)
                 && (product.host.present_tdb_s().0 - passage(&fx, BORISOV)).abs() <= DAY_S)
     );
     product.click(&confirm);
@@ -604,7 +682,9 @@ fn passage_does_not_take_the_camera(mut product: Product<'_>) {
         product.frame();
     }
     assert!(
-        !product.camera.contains(&CameraAction::FlyTo(BORISOV)),
+        !product
+            .camera
+            .contains(&CameraAction::FrameVisitor(BORISOV)),
         "{:?}",
         product.camera
     );
@@ -703,4 +783,118 @@ fn with_at_date_the_preview_says_which_date_it_holds_for_and_evaluates_at_the_ev
         "astre dessiné à la date de l'événement"
     );
     product.host.stop().expect("arrêt");
+}
+
+#[test]
+fn the_line_follows_the_selection_and_leaves_the_creation_form_its_own() {
+    let fx = Fixture::load_with_visitors();
+    let mut product = Product::paused(&fx);
+    assert!(product.line.preview().is_none(), "sans sélection, rien");
+    product.selected = Some(SUN);
+    product.frame();
+    assert!(
+        product.line.preview().is_none(),
+        "le Soleil n'est pas un visiteur"
+    );
+    for id in [OUMUAMUA, BORISOV, ATLAS] {
+        product.selected = Some(id);
+        product.frame();
+        let line = product.line.preview().expect("trajectoire");
+        assert!(!line.closed);
+        assert_eq!(line.body_radius_m, 0.0);
+    }
+    open_creator(&mut product);
+    product.frame();
+    assert!(
+        product.line.preview().is_none(),
+        "l'aperçu du formulaire a la place"
+    );
+    product.click(&product.tr("ui-form-cancel"));
+    product.frame();
+    assert!(product.line.preview().is_some());
+    product.selected = None;
+    product.frame();
+    assert!(product.line.preview().is_none(), "désélectionné");
+
+    // Un visiteur inventé a aussi sa ligne.
+    open_creator(&mut product);
+    let create = product.tr("ui-form-create");
+    product.click(&create);
+    until("visiteur créé", || {
+        product.frame();
+        created(&product).is_some()
+    });
+    product.selected = created(&product);
+    until("journal et ligne", || {
+        product.frame();
+        product.line.preview().is_some()
+    });
+    product.host.stop().expect("arrêt");
+}
+
+/// Écart, au temps égal, entre l'hyperbole lue au passage et le moteur, à ± 6 mois ; comparé à la taille d'un pixel
+/// au cadrage du passage (trois distances minimales, au moins 0,5 au, sur 540 px).
+#[test]
+fn the_line_read_at_the_passage_stays_within_a_pixel_of_the_engine_for_six_months() {
+    const AU_M: f64 = 149_597_870_700.0;
+    let fx = Fixture::load_with_visitors();
+    for (name, id) in [("1I", OUMUAMUA), ("2I", BORISOV), ("3I", ATLAS)] {
+        let at = passage(&fx, id);
+        let month = YEAR_S / 12.0;
+        let mut world = fx.world_at(false, at - 6.5 * month);
+        let states: Vec<(f64, [f64; 3], [f64; 3])> = (-6..=6)
+            .map(|k| {
+                let t = at + f64::from(k) * month;
+                world.advance_to(t).expect("avance");
+                let state = world.state_at(id, t).expect("état");
+                let rel = state.heliocentric.expect("héliocentrique");
+                (t, rel.position_m, rel.velocity_m_per_s)
+            })
+            .collect();
+        let gm = world
+            .objects()
+            .get(SUN)
+            .and_then(gm_of)
+            .expect("GM du Soleil");
+        let (t0, r, v) = states[6];
+        let (arrival, _) = read_arrival(gm, r, v).expect("non lié");
+        let on_line = |since_s: f64| {
+            let at = Arrival {
+                since_periapsis_s: since_s,
+                ..arrival
+            };
+            DVec3::from_array(arrival_state(gm, &at).expect("ligne").0)
+        };
+        let half_height = (3.0 * arrival.periapsis_m).max(0.5 * AU_M);
+        // Temps égal, puis écart à la LIGNE (ce qui se voit), sur les points que le champ 16/9 contient.
+        let (mut timed, mut cross, mut on_screen) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for (t, r, _) in &states {
+            let engine = DVec3::from_array(*r);
+            let since = arrival.since_periapsis_s + t - t0;
+            timed = timed.max((on_line(since) - engine).length());
+            let near = (-4000..=4000)
+                .map(|k| {
+                    let from = since + f64::from(k) * 500.0;
+                    let (a, b) = (on_line(from), on_line(from + 500.0));
+                    let along =
+                        ((engine - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+                    (a + (b - a) * along - engine).length()
+                })
+                .fold(f64::MAX, f64::min);
+            cross = cross.max(near);
+            if engine.length() < half_height * 16.0 / 9.0 {
+                on_screen = on_screen.max(near);
+            }
+        }
+        let pixel = half_height / 540.0;
+        println!(
+            "{name} : q = {:.3} au ; à temps égal {:.2e} au ; à la ligne {:.2e} au ; à l'écran {:.2e} au ; pixel {:.2e} au",
+            arrival.periapsis_m / AU_M,
+            timed / AU_M,
+            cross / AU_M,
+            on_screen / AU_M,
+            pixel / AU_M
+        );
+        assert!(on_screen < pixel, "{name} : {on_screen} m");
+    }
 }

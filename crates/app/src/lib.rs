@@ -41,6 +41,7 @@ pub mod survivor;
 pub mod system_report;
 pub mod unmapped;
 pub mod visitor_eval;
+pub mod visitor_line;
 pub mod visitor_scene;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};

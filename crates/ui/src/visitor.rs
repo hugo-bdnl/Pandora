@@ -153,7 +153,7 @@ impl Flyby {
     fn follow(self) -> [UiCommand; 2] {
         [
             UiCommand::Select(Some(Selection::Object(self.id))),
-            UiCommand::FlyTo(self.id),
+            UiCommand::FrameVisitor(self.id),
         ]
     }
 

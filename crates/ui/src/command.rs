@@ -44,6 +44,8 @@ pub enum UiCommand {
     Cancel(EventId),
     Select(Option<Selection>),
     FlyTo(ObjectId),
+    /// Fin de « Voir le passage » : la caméra cadre le centre, le visiteur et sa trajectoire.
+    FrameVisitor(ObjectId),
     SetCameraMode(CameraModeRequest),
     SetScaleMode(ScaleMode),
     SetLang(Lang),

@@ -17,6 +17,7 @@ use pandora_app::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use pandora_app::notice_queue;
 use pandora_app::product_events::EventsCache;
 use pandora_app::product_file::scenario_config;
+use pandora_app::visitor_line::VisitorLine;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{ObjectId, Selection};
 use pandora_ui::names::is_cluster;
@@ -50,6 +51,8 @@ pub struct Product<'a> {
     pub notices: Vec<HostNoticeView>,
     /// Actions demandées à la caméra, dans l'ordre.
     pub camera: Vec<CameraAction>,
+    /// La trajectoire du visiteur sélectionné, tenue comme `ProductSource` la tient.
+    pub line: VisitorLine,
     /// Textes à l'écran à la dernière image, et le nœud de chacun.
     pub screen: Vec<(String, NodeId)>,
     /// Taille de la fenêtre, points.
@@ -83,6 +86,7 @@ impl<'a> Product<'a> {
                 ui
             },
             camera: Vec::new(),
+            line: VisitorLine::default(),
             ctx,
             creator: CreatorHost::new(Arc::clone(&fx.registries)),
             advance: AdvanceHost::default(),
@@ -179,6 +183,13 @@ impl<'a> Product<'a> {
                 .collect();
         }
         self.creator.after_ui(&self.ui, &input);
+        self.line.update(
+            &self.host,
+            &self.events.log,
+            self.selected.map(Selection::Object),
+            t,
+            self.ui.creator_open() || self.ui.visitor_form_open(),
+        );
         self.route(commands);
         std::thread::sleep(Duration::from_millis(1));
     }

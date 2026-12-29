@@ -84,6 +84,27 @@ fn centre_position(centre: VisitorCentre, ctx: &EventContext<'_>) -> Option<[f64
     }
 }
 
+/// Instants tracés, en secondes depuis le passage au plus près : serrés autour de lui, jusqu'à dix distances
+/// minimales (au moins 5 au) et au-delà de l'astre, à `since_s` du passage.
+pub(crate) fn instants(periapsis_m: f64, v_inf_m_per_s: f64, since_s: f64) -> Vec<f64> {
+    let reach = (DRAWN_PERIAPSIDES * periapsis_m).max(DRAWN_MIN_M);
+    let span = (reach / v_inf_m_per_s).max(BEYOND_BODY * since_s.abs());
+    (-HALF_SEGMENTS..=HALF_SEGMENTS)
+        .map(|k| {
+            let u = f64::from(k) / f64::from(HALF_SEGMENTS);
+            span * (SPREAD * u).sinh() / SPREAD.sinh()
+        })
+        .collect()
+}
+
+/// Les corps du centre d'une trajectoire : un, ou les deux d'une paire.
+pub(crate) fn centre_of(centre: CentreRef) -> (ObjectId, Option<ObjectId>) {
+    match centre {
+        CentreRef::Body(a) => (ObjectId(a), None),
+        CentreRef::Pair(a, b) => (ObjectId(a), Some(ObjectId(b))),
+    }
+}
+
 /// La trajectoire : la position que la pose donnerait à d'autres instants, rapportée au centre. Ligne ouverte.
 fn preview_of(
     draft: &VisitorDraft,
@@ -94,14 +115,11 @@ fn preview_of(
     let centre = centre_position(draft.centre, ctx)?;
     let relative = |p: [f64; 3]| std::array::from_fn(|k| p[k] - centre[k]);
     let mass_kg = visitor_mass_kg(draft.diameter_m, draft.density_kg_per_m3);
-    let reach = (DRAWN_PERIAPSIDES * draft.periapsis_m).max(DRAWN_MIN_M);
-    let span =
-        (reach / draft.v_inf_m_per_s).max(BEYOND_BODY * (ctx.t_tdb_s - draft.passage_tdb_s).abs());
     let path = path_of(draft);
-    let points: Vec<[f64; 3]> = (-HALF_SEGMENTS..=HALF_SEGMENTS)
-        .filter_map(|k| {
-            let u = f64::from(k) / f64::from(HALF_SEGMENTS);
-            let since = span * (SPREAD * u).sinh() / SPREAD.sinh();
+    let since_now = ctx.t_tdb_s - draft.passage_tdb_s;
+    let points: Vec<[f64; 3]> = instants(draft.periapsis_m, draft.v_inf_m_per_s, since_now)
+        .into_iter()
+        .filter_map(|since| {
             // Même pose, le passage déplacé : l'astre à `since` de son passage.
             let moved = VisitorPath {
                 passage_tdb_s: ctx.t_tdb_s - since,
