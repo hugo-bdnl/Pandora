@@ -179,6 +179,7 @@ pub fn interpolate(points: &[[f64; 3]], i: usize, t: f64) -> DVec3 {
 struct Walk<'a> {
     lens: &'a Lens,
     points: &'a [[f64; 3]],
+    closed: bool,
     /// Centre de l'orbite relatif à la caméra, repère monde.
     centre_m: DVec3,
     dash_px: f64,
@@ -197,6 +198,9 @@ impl Walk<'_> {
         let i = i % self.points.len();
         if t == 0.0 {
             DVec3::from_array(self.points[i])
+        } else if !self.closed && (i < 2 || i + 3 >= self.points.len()) {
+            // Bout d'une ligne ouverte : pas six points autour, corde droite.
+            DVec3::from_array(self.points[i]).lerp(DVec3::from_array(self.points[i + 1]), t)
         } else {
             interpolate(self.points, i, t)
         }
@@ -264,20 +268,22 @@ impl Walk<'_> {
     }
 }
 
-/// Segments à dessiner pour la boucle `points` (relative à `centre_from_camera_m`), ajoutés à `out` après l'avoir vidé.
+/// Segments à dessiner pour la ligne `points` (relative à `centre_from_camera_m`), ajoutés à `out` après l'avoir vidé.
+/// `closed` : une boucle, le dernier point rejoint le premier ; sinon une ligne ouverte, qui s'arrête à ses extrémités.
 /// Le pointillé part du point le plus proche de `anchor_m` (relatif au centre), pour ne pas glisser près de l'astre.
-/// Une boucle de moins de deux points, ou qui contient une valeur non finie, ne dessine rien.
+/// Une ligne de moins de deux points, ou qui contient une valeur non finie, ne dessine rien.
 pub fn tessellate(
     lens: &Lens,
     centre_from_camera_m: DVec3,
     points: &[[f64; 3]],
+    closed: bool,
     anchor_m: DVec3,
     out: &mut Vec<Segment>,
 ) {
     out.clear();
     // Le dernier point peut répéter le premier : la boucle est fermée de toute façon.
     let points = match points {
-        [first, .., last] if first == last => &points[..points.len() - 1],
+        [first, .., last] if closed && first == last => &points[..points.len() - 1],
         _ => points,
     };
     if points.len() < 2 || points.iter().flatten().any(|v| !v.is_finite()) {
@@ -290,20 +296,31 @@ pub fn tessellate(
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map_or(0, |(i, _)| i);
     let n = points.len();
-    let mut walk = Walk {
-        lens,
-        points,
-        centre_m: centre_from_camera_m,
-        dash_px: 0.0,
-        out,
+    let mut run = |points: &[[f64; 3]], start: usize, count: usize| {
+        let mut walk = Walk {
+            lens,
+            points,
+            closed,
+            centre_m: centre_from_camera_m,
+            dash_px: 0.0,
+            out,
+        };
+        let stride = (n / BASE_SEGMENTS).max(1);
+        let mut from = walk.view(DVec3::from_array(points[start]));
+        for k in (0..count).step_by(stride) {
+            let next = (k + stride).min(count);
+            let to = walk.view(DVec3::from_array(points[(start + next) % n]));
+            walk.split([(start + k) as f64, (start + next) as f64], [from, to], 0);
+            from = to;
+        }
     };
-    let stride = (n / BASE_SEGMENTS).max(1);
-    let mut from = walk.view(DVec3::from_array(points[start]));
-    for k in (0..n).step_by(stride) {
-        let next = (k + stride).min(n);
-        let to = walk.view(DVec3::from_array(points[(start + next) % n]));
-        walk.split([(start + k) as f64, (start + next) as f64], [from, to], 0);
-        from = to;
+    if closed {
+        run(points, start, n);
+    } else {
+        // Deux bras depuis l'astre : le pointillé part de lui dans les deux sens.
+        let reversed: Vec<[f64; 3]> = points.iter().rev().copied().collect();
+        run(points, start, n - 1 - start);
+        run(&reversed, n - 1 - start, start);
     }
 }
 

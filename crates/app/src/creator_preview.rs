@@ -26,7 +26,9 @@ pub struct OrbitPreview {
     /// Change à chaque nouvelle géométrie.
     pub revision: u64,
     pub centre: PreviewCentre,
-    /// Ligne fermée, repère du monde ; vide sans orbite.
+    /// La ligne est une boucle ; faux pour un visiteur, qui ne revient pas.
+    pub closed: bool,
+    /// Ligne en repère du monde ; vide sans orbite.
     pub points_from_centre_m: Arc<[[f64; 3]]>,
     pub body_from_centre_m: [f64; 3],
     pub body_radius_m: f64,
@@ -36,6 +38,7 @@ impl OrbitPreview {
     /// Même géométrie que `other`, au numéro près.
     pub fn same_geometry(&self, other: &Self) -> bool {
         self.centre == other.centre
+            && self.closed == other.closed
             && self.points_from_centre_m == other.points_from_centre_m
             && self.body_from_centre_m == other.body_from_centre_m
             && self.body_radius_m == other.body_radius_m

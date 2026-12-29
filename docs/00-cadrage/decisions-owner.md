@@ -195,6 +195,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D196 | 2026-12-26 | Carte | **L'owner veut un système de carte « assez travaillé »**. Portée, place et usages : à discuter au cadrage ; rien n'est conçu d'ici là | « si c'est déjà prévu jsp, j'aimerais bien ajouter un système de map assez travaillé ». Notes : `notes-carte-et-galaxie.md` (sa branche l'appelait D176, numéro déjà pris) |
 | D197 | 2026-12-27 | Poussée d'E2.2a sur GitHub | **`feat/e2.2a` est poussée au fil des étapes**, sans redemander. La fusion et la poussée dans `main` restent soumises à son accord | « Oui, pousse sur feat/e2.2a au fil des étapes » |
 | D198 | 2026-12-29 | Clôture d'E2.2 | **L'owner teste lui-même le produit à la fin d'E2.2** (après E2.2b) et donne ses remarques ; un lot de reprise suit si besoin, avant de clore E2.2 et de commencer E2.3. Ses craintes portent surtout sur l'aspect visuel. |
+| D199 | 2026-12-29 | « Voir le passage » d'un visiteur | **La vue montre le Soleil et la trajectoire du visiteur**, au lieu du visiteur seul vu de près | « Oui, le Soleil et la trajectoire du visiteur », après les captures d'A5b |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

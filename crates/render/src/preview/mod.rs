@@ -19,7 +19,9 @@ pub struct PreviewDraw {
     /// Change à chaque nouvelle géométrie (`points_from_centre_m`).
     pub revision: u64,
     pub centre: UniversePos,
-    /// Ligne fermée, repère du monde, relative au centre ; vide sans orbite. Les points doivent échantillonner la
+    /// Vrai : la ligne est une boucle (orbite) ; faux : elle s'arrête à ses extrémités (visiteur).
+    pub closed: bool,
+    /// Ligne en repère du monde, relative au centre ; vide sans orbite. Les points doivent échantillonner la
     /// courbe de façon régulière (par exemple en anomalie excentrique) : le rendu l'interpole entre eux.
     pub points_from_centre_m: Arc<[[f64; 3]]>,
     pub body_from_centre_m: [f64; 3],

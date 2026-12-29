@@ -692,7 +692,11 @@ fn with_at_date_the_preview_says_which_date_it_holds_for_and_evaluates_at_the_ev
         ..draft
     };
     let (_, shown) = evaluate_visitor_at(&displayed, &view, &fx.registries, now);
-    let at = |p: Option<OrbitPreview>| p.expect("aperçu").body_from_centre_m;
+    let at = |p: Option<OrbitPreview>| {
+        let p = p.expect("aperçu");
+        assert!(!p.closed, "un visiteur ne revient pas : ligne ouverte");
+        p.body_from_centre_m
+    };
     assert_ne!(
         at(preview),
         at(shown),

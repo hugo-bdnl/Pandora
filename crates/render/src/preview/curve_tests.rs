@@ -74,13 +74,24 @@ fn worst_gap(
 }
 
 fn segments_for(camera: &CameraView, centre: UniversePos, points: &[[f64; 3]]) -> Vec<Segment> {
+    segments_of(camera, centre, points, true, points[0])
+}
+
+fn segments_of(
+    camera: &CameraView,
+    centre: UniversePos,
+    points: &[[f64; 3]],
+    closed: bool,
+    anchor: [f64; 3],
+) -> Vec<Segment> {
     let lens = Lens::new(camera.orientation, camera.fov_y_rad, SIZE);
     let mut out = Vec::new();
     tessellate(
         &lens,
         UniversePos::delta_m(camera.position, centre),
         points,
-        DVec3::from_array(points[0]),
+        closed,
+        DVec3::from_array(anchor),
         &mut out,
     );
     out
@@ -233,6 +244,7 @@ fn nothing_is_drawn_without_a_usable_loop() {
             &lens,
             DVec3::new(0.0, 3.0 * AU, 0.0),
             &points,
+            true,
             DVec3::ZERO,
             &mut out,
         );
@@ -243,4 +255,41 @@ fn nothing_is_drawn_without_a_usable_loop() {
     let open = segments_for(&camera, UniversePos::ORIGIN, &closed);
     closed.push(closed[0]);
     assert_eq!(segments_for(&camera, UniversePos::ORIGIN, &closed), open);
+}
+
+/// Un visiteur ne revient pas : sa ligne s'arrête à ses deux bouts, où que soit l'astre sur elle (vu dans le produit le
+/// 2026-12-29 : une corde refermait la trajectoire).
+#[test]
+fn an_open_line_stops_at_both_ends() {
+    let points: Vec<[f64; 3]> = (-256..=256)
+        .map(|k| {
+            let h = f64::from(k) / 256.0 * 3.0;
+            [AU * (1.2 - h.cosh()), AU * 0.7 * h.sinh(), 0.0]
+        })
+        .collect();
+    let from = DVec3::new(-4.0 * AU, 0.0, 25.0 * AU);
+    let camera = look(UniversePos::ORIGIN, from, DVec3::new(-4.0 * AU, 0.0, 0.0));
+    let lens = Lens::new(camera.orientation, FOV, SIZE);
+    let px = |p: DVec3| lens.to_px(lens.to_view * (p - from));
+    let ends = [points[0], points[512]].map(DVec3::from_array);
+    let chord = px(0.5 * (ends[0] + ends[1]));
+    let nearest = |segments: &[Segment], p: [f64; 2]| {
+        segments
+            .iter()
+            .map(|s| distance_to(p, s))
+            .fold(f64::INFINITY, f64::min)
+    };
+    for anchor in [0, 1, 100, 256, 511, 512] {
+        let open = segments_of(&camera, UniversePos::ORIGIN, &points, false, points[anchor]);
+        assert!(
+            nearest(&open, chord) > 50.0,
+            "corde, astre au point {anchor}"
+        );
+        for p in &points {
+            let gap = nearest(&open, px(DVec3::from_array(*p)));
+            assert!(gap < 0.5, "trou de {gap} px, astre au point {anchor}");
+        }
+    }
+    let closed = segments_of(&camera, UniversePos::ORIGIN, &points, true, points[0]);
+    assert!(nearest(&closed, chord) < 1.0, "le contrôle voit la corde");
 }

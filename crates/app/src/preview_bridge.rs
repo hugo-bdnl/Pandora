@@ -70,6 +70,7 @@ pub fn preview_draw(source: &PreviewSource<'_>, objects: &[MarkerSource]) -> Opt
     Some(PreviewDraw {
         revision: preview.revision,
         centre,
+        closed: preview.closed,
         points_from_centre_m: Arc::clone(&preview.points_from_centre_m),
         body_from_centre_m: preview.body_from_centre_m,
         body_radius_m: preview.body_radius_m,
@@ -99,6 +100,7 @@ mod tests {
         OrbitPreview {
             revision: 3,
             centre,
+            closed: true,
             points_from_centre_m: Arc::new([[1.0, 0.0, 0.0]]),
             body_from_centre_m: [1.0, 0.0, 0.0],
             body_radius_m: 2.0,

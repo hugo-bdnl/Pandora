@@ -130,6 +130,7 @@ fn preview_of(
             VisitorCentre::Body(id) => PreviewCentre::Body(id),
             VisitorCentre::Pair(a, b) => PreviewCentre::Pair(a, b),
         },
+        closed: false,
         points_from_centre_m: Arc::from(points),
         body_from_centre_m: relative(body.state.position_m),
         body_radius_m: radius,

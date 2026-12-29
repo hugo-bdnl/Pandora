@@ -295,12 +295,14 @@ fn preview_of(
     let without_line = |centre, body_from_centre_m| OrbitPreview {
         revision: 0,
         centre,
+        closed: true,
         points_from_centre_m: Vec::new().into(),
         body_from_centre_m,
         body_radius_m,
     };
     if let Some((centre, shape, offset)) = orbit {
         return OrbitPreview {
+            closed: true,
             points_from_centre_m: shape.points(ctx.t_tdb_s).into(),
             ..without_line(
                 match centre {

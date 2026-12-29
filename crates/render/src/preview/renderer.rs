@@ -226,6 +226,7 @@ fn build_instances(key: &Key, segments: &mut Vec<Segment>, out: &mut Vec<Instanc
         &lens,
         centre_m,
         &key.draw.points_from_centre_m,
+        key.draw.closed,
         body_m,
         segments,
     );

@@ -47,6 +47,7 @@ fn preview(centre: UniversePos, a: f64, e: f64, ea_body: f64, radius_m: f64) -> 
     PreviewDraw {
         revision: 1,
         centre,
+        closed: true,
         points_from_centre_m: orbit(a, e, 512),
         body_from_centre_m: ellipse(a, e, ea_body).to_array(),
         body_radius_m: radius_m,
@@ -422,6 +423,7 @@ fn the_body_is_a_disc_at_its_radius_or_a_reticle() {
     let only_body = |radius_m: f64| PreviewDraw {
         revision: 1,
         centre: UniversePos::ORIGIN,
+        closed: true,
         points_from_centre_m: Arc::new([]),
         body_from_centre_m: [0.0; 3],
         body_radius_m: radius_m,

@@ -3,16 +3,16 @@
   "ici": ["E2", "E2.2", "A5 Visiteurs interstellaires"],
   "maintenant": "E2.2 est en développement : avancer de milliers d'années, faire exploser une étoile, déchirer une planète.",
   "prochain": [
-    "Écran des visiteurs interstellaires : les trois réels et ceux que tu inventes",
+    "« Voir le passage » avec le Soleil et la trajectoire du visiteur",
     "Puis recette de la partie 1"
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-29", "texte": "ʻOumuamua, Borisov et 3I/ATLAS dans le jeu : recherche, fiche, « Voir le passage », et création de ton propre visiteur" },
     { "date": "2026-12-29", "texte": "Le moteur suit ʻOumuamua, Borisov et 3I/ATLAS sur leur vraie trajectoire, à moins de 3 km du calcul de la NASA dix ans après leur passage" },
     { "date": "2026-12-29", "texte": "Bouton « Forcer une supernova… » : prévision, rapport, étoile à neutrons ou trou noir visibles, et « Détruire… » pour chaque planète citée" },
     { "date": "2026-12-29", "texte": "Le moteur fait exploser une étoile : étoile à neutrons, trou noir ou rien, et l'énergie reçue par chaque planète" },
-    { "date": "2026-12-29", "texte": "Bouton « Forcer la rupture… » : la planète devient un amas de débris, avec prévision, rapport et annulation" },
-    { "date": "2026-12-28", "texte": "Le moteur déchire une planète ou une lune trop proche d'un corps plus lourd, et les lunes ne sont plus données au mauvais astre près de deux étoiles" }
+    { "date": "2026-12-29", "texte": "Bouton « Forcer la rupture… » : la planète devient un amas de débris, avec prévision, rapport et annulation" }
     ],
   "etapes": [
     {
@@ -75,7 +75,7 @@
             { "nom": "A2 Rapport de système", "etat": "fait", "taches": [{ "nom": "Calcul du rapport", "etat": "fait" }, { "nom": "Écran du rapport", "etat": "fait" }] },
             { "nom": "A3 Planète déchirée", "etat": "fait", "taches": [{ "nom": "Calcul de la rupture", "etat": "fait" }, { "nom": "Aspect de l'amas", "etat": "fait" }, { "nom": "Écran", "etat": "fait" }] },
             { "nom": "A4 Supernova forcée", "etat": "fait", "taches": [{ "nom": "Calcul de l'explosion", "etat": "fait" }, { "nom": "Aspect du reste", "etat": "fait" }, { "nom": "Écran", "etat": "fait" }] },
-            { "nom": "A5 Visiteurs interstellaires", "etat": "encours", "taches": [{ "nom": "Calcul des trajectoires", "etat": "fait" }, { "nom": "Écran", "etat": "encours" }] },
+            { "nom": "A5 Visiteurs interstellaires", "etat": "encours", "taches": [{ "nom": "Calcul des trajectoires", "etat": "fait" }, { "nom": "Écran", "etat": "fait" }, { "nom": "Passage vu avec le Soleil et la trajectoire", "etat": "encours" }] },
             { "nom": "A6 Recette, partie 1" },
             { "nom": "Partie 2 : vie des étoiles", "taches": ["Vieillissement et âge à la création", "Bonds de milliards d'années", "Planètes réchauffées ou avalées", "Supernova naturelle"] },
             { "nom": "Essai par toi, puis reprise selon tes remarques" }
