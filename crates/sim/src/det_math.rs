@@ -36,6 +36,18 @@ pub fn cbrt(x: f64) -> f64 {
     libm::cbrt(x)
 }
 
+pub fn sinh(x: f64) -> f64 {
+    libm::sinh(x)
+}
+
+pub fn cosh(x: f64) -> f64 {
+    libm::cosh(x)
+}
+
+pub fn asinh(x: f64) -> f64 {
+    libm::asinh(x)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

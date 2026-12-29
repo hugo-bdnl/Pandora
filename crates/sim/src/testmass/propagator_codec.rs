@@ -249,6 +249,8 @@ fn get_particle(r: &mut ByteReader<'_>, index: usize) -> Result<ParticleState, S
         props,
         contact,
         tidal_entries,
+        // Écrite à part par l'appelant (`TestMassSnapshot::set_non_gravity`) : un jeu sans visiteur garde ses octets.
+        ng: None,
     })
 }
 

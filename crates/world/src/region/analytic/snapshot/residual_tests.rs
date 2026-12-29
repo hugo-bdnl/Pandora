@@ -104,7 +104,8 @@ fn a_group_with_a_residual_round_trips_bit_for_bit_and_instantiates() {
         .residual_gm_m3_per_s2;
     let (_, _, region) = scene(residual);
     let bytes = encoded(&region);
-    let decoded = AnalyticSnapshot::decode_from(&mut ByteReader::new(&bytes)).expect("décodage");
+    let decoded =
+        AnalyticSnapshot::decode_from(&mut ByteReader::new(&bytes), false).expect("décodage");
     assert_eq!(
         decoded.0.groups[0].layout.residual_gm_m3_per_s2.to_bits(),
         residual.to_bits()

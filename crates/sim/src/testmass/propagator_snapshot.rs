@@ -4,6 +4,7 @@
 use crate::det_math;
 use crate::state::SimError;
 
+use super::nongrav::NonGravity;
 use super::particle::{ParticleState, ShardStats};
 use super::propagator::{FACTORIAL_7, TestMassPropagator};
 use super::propagator_events::{ArmedCheck, Event};
@@ -35,6 +36,34 @@ impl TestMassSnapshot {
                 Event::Remove { .. } => n.saturating_sub(1),
                 Event::Props { .. } => n,
             })
+    }
+
+    /// Forces non gravitationnelles des particules de départ, `(indice, force)`, hors des octets du codec de ce type.
+    pub fn non_gravity(&self) -> Vec<(usize, NonGravity)> {
+        self.particles
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| p.ng.as_deref().map(|ng| (i, *ng)))
+            .collect()
+    }
+
+    /// Remet les forces lues d'un fichier.
+    ///
+    /// # Errors
+    /// Indice hors du jeu ou force invalide (rien n'est modifié).
+    pub fn set_non_gravity(&mut self, forces: &[(usize, NonGravity)]) -> Result<(), SimError> {
+        if forces
+            .iter()
+            .any(|(i, ng)| *i >= self.particles.len() || !ng.is_valid())
+        {
+            return Err(SimError::Invalid(
+                "force non gravitationnelle : indice ou valeur refusés".into(),
+            ));
+        }
+        for &(i, ng) in forces {
+            self.particles[i].ng = Some(Box::new(ng));
+        }
+        Ok(())
     }
 
     /// Instant de l'état commun, s TDB.

@@ -365,6 +365,20 @@ pub trait RegionPropagator: Send {
         let _ = (local, props);
         Ok(())
     }
+    /// Facteur `L/L☉` de la force non gravitationnelle de l'objet d'indice `local`.
+    fn non_gravity_scale(&self, local: usize) -> Option<f64> {
+        let _ = local;
+        None
+    }
+    /// Nouveau facteur `L/L☉` (visiteurs réels, § 3.1), à l'instant de la région ; sans effet hors du niveau N-corps et
+    /// sans visiteur.
+    ///
+    /// # Errors
+    /// Échec de la synchronisation des masses-tests.
+    fn set_non_gravity_scale(&mut self, scale: f64) -> Result<(), WorldError> {
+        let _ = scale;
+        Ok(())
+    }
     /// Durée (s) du balayage en avance que la région tient en mémoire d'un seul tour : `retained_spans` blocs de
     /// masses-tests (lot P6c2, MJ2). Le monde ne demande jamais `occurrences_until` plus loin que cette durée après son
     /// instant : sans survenue dans la fenêtre il engage les régions à la fin de la fenêtre puis reboucle, ce qui borne

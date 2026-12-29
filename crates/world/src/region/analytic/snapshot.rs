@@ -4,10 +4,11 @@ use std::any::Any;
 
 use pandora_model::{Fidelity, StateVector};
 use pandora_sim::codec::{ByteReader, put_bool, put_f64, put_f64s, put_u64, put_usize};
+use pandora_sim::hyperbola::Arrival;
 use pandora_sim::{ConicElements, SimError};
 
 use super::group::{AnalyticGroup, GroupState, check_layout};
-use super::{AnalyticRegion, Slot};
+use super::{AnalyticRegion, Hyperbola, Slot};
 use crate::error::WorldError;
 use crate::region::{PropagatorSnapshot, RebuildContext, RegionPropagator};
 
@@ -22,6 +23,47 @@ pub(super) struct AnalyticSnapshot(pub(super) AnalyticRegion);
 /// `delta_B` (`f64`) et les 8 `f64` de la conique du barycentre.
 pub(crate) const CODEC: &str = "analytic-region";
 pub(crate) const CODEC_VERSION: u32 = 2;
+
+/// Version écrite quand un orbiteur est non lié (étiquette 4 : les 8 `f64` de son hyperbole) ; sinon les octets de la 2.
+pub(crate) const VERSION_WITH_UNBOUND: u32 = 3;
+
+/// `v_inf`, longitude, latitude, `q`, temps depuis le périastre, côté, instant de ce temps, `mu` : octets et hachage.
+pub(super) fn hyperbola_values(h: &Hyperbola) -> [f64; 8] {
+    let a = &h.arrival;
+    [
+        a.v_inf_m_per_s,
+        a.source_longitude_rad,
+        a.source_latitude_rad,
+        a.periapsis_m,
+        a.since_periapsis_s,
+        a.side_rad,
+        h.epoch_tdb_s,
+        h.mu_m3_per_s2,
+    ]
+}
+
+fn read_hyperbola(r: &mut ByteReader<'_>) -> Result<Hyperbola, SimError> {
+    let v = r.f64_array::<8>("hyperbole")?;
+    let h = Hyperbola {
+        arrival: Arrival {
+            v_inf_m_per_s: v[0],
+            source_longitude_rad: v[1],
+            source_latitude_rad: v[2],
+            periapsis_m: v[3],
+            since_periapsis_s: v[4],
+            side_rad: v[5],
+        },
+        epoch_tdb_s: v[6],
+        mu_m3_per_s2: v[7],
+    };
+    if h.is_valid() {
+        Ok(h)
+    } else {
+        Err(SimError::Invalid(
+            "région analytique : hyperbole refusée".into(),
+        ))
+    }
+}
 
 /// Version d'avant le lot 4b (conique du barycentre sans `delta_B`) : refusée avec un message clair, jamais lue.
 pub(crate) const VERSION_BEFORE_4B: u32 = 1;
@@ -76,6 +118,10 @@ impl AnalyticSnapshot {
                     put_u64(out, 1);
                     put_elements(out, e);
                 }
+                Slot::Unbound(h) => {
+                    put_u64(out, 4);
+                    put_f64s(out, &hyperbola_values(h));
+                }
                 Slot::Planet { group } => {
                     put_u64(out, 2);
                     put_usize(out, *group);
@@ -106,7 +152,7 @@ impl AnalyticSnapshot {
         }
     }
 
-    fn decode_from(r: &mut ByteReader<'_>) -> Result<Self, SimError> {
+    fn decode_from(r: &mut ByteReader<'_>, unbound: bool) -> Result<Self, SimError> {
         let time_tdb_s = r.f64("time_tdb_s")?;
         let primary = r.index("primaire")?;
         let n_gm = r.count(8, "GM")?;
@@ -131,6 +177,7 @@ impl AnalyticSnapshot {
                     group: r.index("système")?,
                     elements: read_elements(r)?,
                 },
+                4 if unbound => Slot::Unbound(read_hyperbola(r)?),
                 other => {
                     return Err(SimError::Invalid(format!(
                         "étiquette d'emplacement {other} inconnue"
@@ -182,6 +229,9 @@ impl AnalyticSnapshot {
         if !consistent {
             return bad("un seul emplacement primaire, à l'indice du primaire");
         }
+        if unbound && !slots.iter().any(|s| matches!(s, Slot::Unbound(_))) {
+            return bad("version 3 sans orbite non liée");
+        }
         let layout: Vec<AnalyticGroup> = groups.iter().map(|g| g.layout.clone()).collect();
         if check_layout(primary, &gm_m3_per_s2, &layout).is_err() {
             return bad("système incohérent");
@@ -216,7 +266,14 @@ impl AnalyticSnapshot {
 pub(crate) fn decode_snapshot(
     r: &mut ByteReader<'_>,
 ) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
-    Ok(Box::new(AnalyticSnapshot::decode_from(r)?))
+    Ok(Box::new(AnalyticSnapshot::decode_from(r, false)?))
+}
+
+/// Comme [`decode_snapshot`], pour la version 3.
+pub(crate) fn decode_snapshot_with_unbound(
+    r: &mut ByteReader<'_>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    Ok(Box::new(AnalyticSnapshot::decode_from(r, true)?))
 }
 
 impl AnalyticSnapshot {
@@ -253,7 +310,13 @@ impl AnalyticSnapshot {
 
 impl PropagatorSnapshot for AnalyticSnapshot {
     fn codec(&self) -> Option<(&'static str, u32)> {
-        Some((CODEC, CODEC_VERSION))
+        let unbound = self.0.slots.iter().any(|s| matches!(s, Slot::Unbound(_)));
+        let version = if unbound {
+            VERSION_WITH_UNBOUND
+        } else {
+            CODEC_VERSION
+        };
+        Some((CODEC, version))
     }
 
     fn encode(&self, out: &mut Vec<u8>) {

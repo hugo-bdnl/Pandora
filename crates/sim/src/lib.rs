@@ -18,6 +18,7 @@ pub mod ellipsoid;
 pub mod forces;
 pub mod forces_zonal;
 pub mod fp_env;
+pub mod hyperbola;
 pub mod ias15;
 mod ias15_codec;
 mod ias15_core;

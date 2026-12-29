@@ -35,6 +35,10 @@ pub enum EventError {
     AimFailed(String),
     /// « Forcer la rupture » et « Détruire » demandent que la région de l'astre soit simulée en N-corps.
     RequiresNBody(ObjectId),
+    /// Visiteur inventé dont la vitesse d'arrivée est trop faible pour qu'il ne reste pas lié (EF-39, TX-59).
+    VisitorTooSlow {
+        v_inf_m_per_s: f64,
+    },
     /// Détruirait le dernier corps massif d'une région ; même message que la suppression de ce corps.
     RemovesLastMassive(ObjectId),
     Model(ModelError),
@@ -64,6 +68,7 @@ impl EventError {
             Self::AimFailed(_) => "event-aim-failed",
             Self::RequiresNBody(_) => "event-requires-n-body",
             Self::RemovesLastMassive(_) => "world-event-removes-last-massive",
+            Self::VisitorTooSlow { .. } => "event-visitor-too-slow",
             Self::Model(e) => e.message_key(),
         }
     }
@@ -95,6 +100,9 @@ impl EventError {
                 ]
             }
             Self::AimUnavailable => Vec::new(),
+            Self::VisitorTooSlow { v_inf_m_per_s } => {
+                vec![arg("speed", format!("{v_inf_m_per_s}"))]
+            }
             Self::Model(e) => e.message_args(),
         }
     }
@@ -130,6 +138,7 @@ mod tests {
             },
             EventError::AimFailed("autre corps touché d'abord".into()),
             EventError::Model(ModelError::UnknownObject(ObjectId(5))),
+            EventError::VisitorTooSlow { v_inf_m_per_s: 1.0 },
         ];
         let mut keys = Vec::new();
         for e in &errors {

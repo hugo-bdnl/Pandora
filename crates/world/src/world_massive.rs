@@ -59,6 +59,8 @@ pub mod warning {
     pub const TEST_MASS_ACCURACY: &str = "event-warning-test-mass-accuracy";
     /// 7. Région passée à l'analytique ou au figé (`set-fidelity`, P5d) : limites de modele-dynamique.md.
     pub const FIDELITY_NOT_MODELLED: &str = "event-warning-fidelity-not-modelled";
+    /// Avec [`FIDELITY_NOT_MODELLED`], quand la région a des visiteurs réels.
+    pub const FIDELITY_NON_GRAVITY: &str = "event-warning-fidelity-non-gravity";
 }
 
 /// Bornes stellaires d'etoiles.md « Domaines de validité » : 0,179 à 31 M☉, la masse étant `M = μ / (GM)☉ᴺ`.

@@ -106,6 +106,8 @@ impl World {
                 .map_or(0.0, |q| q.value_si)
         };
         let build = RegionBuild {
+            // Une région créée à l'exécution ne contient jamais de visiteur réel.
+            non_gravity: Vec::new(),
             t0_tdb_s: t_e,
             grid_epoch_tdb_s: t_e,
             primary: Some(object.id),

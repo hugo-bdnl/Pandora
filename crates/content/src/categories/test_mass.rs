@@ -7,6 +7,7 @@
 
 use std::sync::OnceLock;
 
+use pandora_events::visitor::VISITOR_PROPERTIES;
 use pandora_model::{
     Category, CategoryId, DynamicsRole, MessageKey, Object, PropertyKey, PropertySpec, RenderHint,
     Unit, keys,
@@ -40,11 +41,17 @@ impl Category for TestMass {
                 min_si,
                 max_si,
             };
-            vec![
+            let mut specs = vec![
                 optional(keys::MASS, Unit::Kg, f64::MIN_POSITIVE, MASS_MAX_KG),
                 optional(keys::RADIUS, Unit::M, f64::MIN_POSITIVE, RADIUS_MAX_M),
                 optional(keys::GM, Unit::M3PerS2, 0.0, GM_MAX_M3_PER_S2),
-            ]
+            ];
+            // Visiteur interstellaire réel (EF-38) : grandeurs publiées, jamais modifiables.
+            specs.extend(VISITOR_PROPERTIES.iter().map(|&(key, unit)| PropertySpec {
+                editable: false,
+                ..optional(key, unit, f64::MIN, f64::MAX)
+            }));
+            specs
         })
     }
 
@@ -67,7 +74,15 @@ mod tests {
         assert_eq!(c.id(), CategoryId::new("test_mass"));
         assert_eq!(c.dynamics_role(), DynamicsRole::TestMass);
         let keys: Vec<_> = c.properties().iter().map(|p| p.key.0.as_str()).collect();
-        assert_eq!(keys, ["mass", "radius", "gm"]);
-        assert!(c.properties().iter().all(|p| !p.required && p.editable));
+        assert_eq!(keys[..3], ["mass", "radius", "gm"]);
+        assert_eq!(keys.len(), 3 + VISITOR_PROPERTIES.len());
+        assert!(c.properties().iter().all(|p| !p.required));
+        // Seules les trois premières sont modifiables : les grandeurs d'un visiteur réel sont publiées.
+        assert!(
+            c.properties()
+                .iter()
+                .enumerate()
+                .all(|(i, p)| p.editable == (i < 3))
+        );
     }
 }

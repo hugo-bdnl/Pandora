@@ -106,6 +106,28 @@ impl<I: Integrator> NBodyRegion<I> {
         Ok(())
     }
 
+    /// Nouveau facteur `L/L☉` des visiteurs réels : les masses-tests sont ramenées à l'instant de la région, puisque la
+    /// force change à partir de là.
+    pub(super) fn rescale_non_gravity(&mut self, scale: f64) -> Result<(), WorldError> {
+        let changed: Vec<_> = (0..self.propagator.len())
+            .filter_map(|i| Some((i, self.propagator.particle_non_gravity(i)?)))
+            .filter(|(_, ng)| ng.scale != scale)
+            .collect();
+        if changed.is_empty() {
+            return Ok(());
+        }
+        self.sync_test_masses()?;
+        for (i, ng) in changed {
+            self.propagator
+                .set_particle_non_gravity(
+                    i,
+                    Some(pandora_sim::testmass::NonGravity { scale, ..ng }),
+                )
+                .map_err(sim)?;
+        }
+        Ok(())
+    }
+
     /// Masses-tests exactement à l'instant de la région, grille ré-ancrée : aucun bloc ne reste à rejouer sous l'ancienne
     /// règle P-B. Le global n'est pas touché.
     fn sync_test_masses(&mut self) -> Result<(), WorldError> {

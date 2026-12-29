@@ -50,6 +50,8 @@ pub const IMPACT_TIDAL_DISRUPTION_NOT_SIMULATED: &str = "impact-tidal-disruption
 pub const IMPACT_TIDAL_STAR_MASS_LOSS_NOT_COMPUTED: &str =
     "impact-tidal-star-mass-loss-not-computed";
 pub const IMPACT_MASS_UNKNOWN: &str = "impact-mass-unknown";
+/// TX-63 : impact d'un visiteur interstellaire réel.
+pub const IMPACT_VISITOR_MASS_UNKNOWN: &str = "impact-visitor-mass-unknown";
 pub const IMPACT_SURVIVOR_LIGHTER: &str = "impact-survivor-lighter";
 pub const SPAWN_AIM_MASSIVE_PROJECTILE_APPROXIMATE: &str =
     "spawn-aim-massive-projectile-approximate";
@@ -97,6 +99,7 @@ pub const ALL: &[&str] = &[
     IMPACT_TIDAL_DISRUPTION_NOT_SIMULATED,
     IMPACT_TIDAL_STAR_MASS_LOSS_NOT_COMPUTED,
     IMPACT_MASS_UNKNOWN,
+    IMPACT_VISITOR_MASS_UNKNOWN,
     IMPACT_SURVIVOR_LIGHTER,
     SPAWN_AIM_MASSIVE_PROJECTILE_APPROXIMATE,
 ];
@@ -107,7 +110,7 @@ mod tests {
 
     #[test]
     fn keys_are_unique_and_sized() {
-        assert_eq!(ALL.len(), 44, "19 grandeurs, 25 mentions");
+        assert_eq!(ALL.len(), 45, "19 grandeurs, 26 mentions");
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

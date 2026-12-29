@@ -202,6 +202,7 @@ pub fn test_registry() -> CategoryRegistry {
 
 pub fn build_of(sys: &Sys) -> RegionBuild {
     RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Default::default(),
         zonal: None,
         systems: None,

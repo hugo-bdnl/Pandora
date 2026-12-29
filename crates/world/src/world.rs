@@ -31,7 +31,7 @@ use crate::publish_view::{LiveRead, PublishView, ReadPlan, Reading, ViewParts};
 use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, invalid};
 use crate::snapshots::{SnapshotPolicy, SnapshotRing, WorldSnapshot};
-use crate::solar_build::{SolarBuild, solar_initial_conditions};
+use crate::solar_build::{SolarBuild, solar_initial_conditions_of};
 use crate::time::check_sim_range_tdb_s;
 use pandora_sim::constants::DEFAULT_EPS;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
@@ -95,6 +95,8 @@ pub struct RegionBuild {
     /// Planètes aplaties SANS système vivant (Terre, Mars, Mercure ; lot 1h) : leur ellipsoïde de collision, tenu par la région
     /// que des sous-systèmes existent ou non. Vide : aucune forme (scène d'E1.1, régions de test).
     pub flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
+    /// Forces non gravitationnelles des visiteurs réels, par objet (§ 3.1) ; vide : gravité seule.
+    pub non_gravity: Vec<(ObjectId, pandora_sim::testmass::NonGravity)>,
 }
 
 pub(crate) struct Engine {
@@ -191,6 +193,13 @@ fn model_error(e: ModelError) -> WorldError {
     WorldError::Model(e)
 }
 
+/// Ce que la construction du système solaire embarque au-delà des corps massifs et du catalogue.
+#[derive(Debug, Clone, Copy)]
+struct Parts {
+    subsystems: bool,
+    visitors: bool,
+}
+
 impl World {
     pub fn new(
         reg: Arc<Registries>,
@@ -244,10 +253,38 @@ impl World {
             build,
             t0_tdb_s,
             progress,
-            true,
+            Parts {
+                subsystems: true,
+                visitors: true,
+            },
             Vec::new(),
             None,
         )
+    }
+
+    /// Le monde qu'un scénario rejoue : sans les visiteurs réels quand le monde exporté ne les avait pas (scénario
+    /// d'avant E2.2a, PO-5), son état restant alors celui d'alors au bit près.
+    pub(crate) fn new_solar_replayed(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+        with_visitors: bool,
+    ) -> Result<Self, WorldError> {
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            t0_tdb_s,
+            progress,
+            Parts {
+                subsystems: true,
+                visitors: with_visitors,
+            },
+            Vec::new(),
+            None,
+        )?;
+        world.registries = Some(reg);
+        Ok(world)
     }
 
     /// Comme [`Self::new_solar_single_block`] (UN SEUL bloc, sans sous-système) avec des objets de plus dans la région, ajoutés AUX
@@ -272,7 +309,10 @@ impl World {
             build,
             t0_tdb_s,
             progress,
-            false,
+            Parts {
+                subsystems: false,
+                visitors: true,
+            },
             extras,
             None,
         )?;
@@ -299,7 +339,10 @@ impl World {
             build,
             data_t0_tdb_s,
             &mut |_| {},
-            true,
+            Parts {
+                subsystems: true,
+                visitors: true,
+            },
             Vec::new(),
             Some(epoch_tdb_s),
         )?;
@@ -327,7 +370,10 @@ impl World {
             build,
             t0_tdb_s,
             progress,
-            false,
+            Parts {
+                subsystems: false,
+                visitors: true,
+            },
             Vec::new(),
             None,
         )?;
@@ -350,7 +396,10 @@ impl World {
             build,
             t0_tdb_s,
             progress,
-            false,
+            Parts {
+                subsystems: false,
+                visitors: true,
+            },
             Vec::new(),
             None,
         )
@@ -361,18 +410,19 @@ impl World {
         build: &SolarBuild<'_>,
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
-        subsystems: bool,
+        parts: Parts,
         extras: Vec<(Object, StateVector)>,
         relabel_tdb_s: Option<f64>,
     ) -> Result<Self, WorldError> {
         let shards = build.cfg.threads;
-        let mut init = solar_initial_conditions(
+        let mut init = solar_initial_conditions_of(
             build.root,
             build.ds,
             build.test_masses.as_deref(),
             t0_tdb_s,
             shards,
             progress,
+            parts.visitors,
         )?;
         init.objects.extend(extras);
         if let Some(epoch_tdb_s) = relabel_tdb_s {
@@ -383,7 +433,7 @@ impl World {
         }
         // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de
         // données (scène d'E1.1) : un seul bloc, comme avant.
-        let systems_ctx = if subsystems {
+        let systems_ctx = if parts.subsystems {
             crate::solar_systems::systems_context(build.ds)?
         } else {
             None
@@ -518,6 +568,10 @@ impl World {
                 .collect(),
             zonal,
             systems: None,
+            non_gravity: crate::visitors::non_gravity_of(
+                init.objects.iter().map(|(o, _)| o),
+                primary.and_then(|id| store.get(id)),
+            ),
         };
         let propagator = build(&region_build)?;
         let slot = RegionSlot {

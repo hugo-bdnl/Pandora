@@ -23,6 +23,13 @@ pub const AIM_UNAVAILABLE: &str = "event-aim-unavailable";
 pub const AIM_FAILED: &str = "event-aim-failed";
 /// Arguments : object.
 pub const REQUIRES_N_BODY: &str = "event-requires-n-body";
+/// Arguments : speed (m/s). TX-59.
+pub const VISITOR_TOO_SLOW: &str = "event-visitor-too-slow";
+/// TX-61, pour le formulaire du visiteur. Arguments : body.
+pub const VISITOR_IMPACT_EXPECTED: &str = "event-visitor-impact-expected";
+pub const WARNING_FIDELITY_NON_GRAVITY: &str = "event-warning-fidelity-non-gravity";
+/// Fiche d'un visiteur inventé au niveau analytique (EVA § 3.1), pour l'interface.
+pub const VISITOR_NOT_MODELLED: &str = "event-visitor-not-modelled";
 pub const REPORT_IMPACT: &str = "event-report-impact";
 pub const REPORT_SPAWN: &str = "event-report-spawn";
 pub const REPORT_SYSTEM: &str = "event-report-system";
@@ -53,6 +60,9 @@ pub const ALL: &[&str] = &[
     AIM_UNAVAILABLE,
     AIM_FAILED,
     REQUIRES_N_BODY,
+    VISITOR_TOO_SLOW,
+    VISITOR_IMPACT_EXPECTED,
+    VISITOR_NOT_MODELLED,
     REPORT_IMPACT,
     REPORT_SPAWN,
     REPORT_SYSTEM,
@@ -70,6 +80,7 @@ pub const ALL: &[&str] = &[
     WARNING_1PN_OUT_OF_DOMAIN,
     WARNING_TEST_MASS_ACCURACY,
     WARNING_FIDELITY_NOT_MODELLED,
+    WARNING_FIDELITY_NON_GRAVITY,
 ];
 
 #[cfg(test)]
@@ -79,7 +90,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("event-")));
-        assert_eq!(ALL.len(), 28);
+        assert_eq!(ALL.len(), 32);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

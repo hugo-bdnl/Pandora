@@ -24,6 +24,10 @@ event-aim-unavailable = Le tir visé n'est pas disponible ici : le bac à sable 
 event-aim-failed = Le tir visé n'aboutit pas : { $reason }
 
 event-requires-n-body = Cette commande demande la simulation N-corps : repassez la région de l'astre { $object } en N-corps.
+event-visitor-too-slow = Trop lent : l'objet resterait lié au Soleil. Vitesse d'arrivée minimale : 1 km/s.
+event-visitor-impact-expected = Impact prévu avec { $body }
+event-warning-fidelity-non-gravity = Non modélisé : planètes, force non gravitationnelle, contacts.
+event-visitor-not-modelled = Non modélisé : planètes, contacts.
 event-report-impact = Rapport d'impact
 event-report-spawn = Rapport de création d'un corps
 event-report-system = Rapport de système
@@ -41,4 +45,4 @@ event-warning-radius-below-schwarzschild = Rayon inférieur au rayon de Schwarzs
 event-warning-1pn-terms-omitted = Une masse dépasse 1 % de celle du primaire : les termes post-newtoniens (1PN) entre corps massifs sont omis et ne sont plus négligeables.
 event-warning-1pn-out-of-domain = GM/(c² r) ou v²/c² dépasse 10⁻³ : hors du domaine de validité de la correction 1PN.
 event-warning-test-mass-accuracy = Le corps central de la région a maintenant un GM supérieur au double de celui du Soleil : la précision annoncée pour les masses-tests (astéroïdes, comètes) n'est plus garantie ; elles restent simulées.
-event-warning-fidelity-not-modelled = Cette région n'est plus simulée en N-corps (conique de Kepler ou état figé) : les interactions entre ses corps ne sont pas modélisées.
+event-warning-fidelity-not-modelled = Cette région n'est plus simulée en N-corps (conique de Kepler ou état figé) : les interactions entre ses corps ne sont pas modélisées. L'erreur accumulée reste après le retour en N-corps.

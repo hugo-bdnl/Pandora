@@ -22,14 +22,21 @@ use std::sync::Arc;
 
 use pandora_coords::UniversePos;
 use pandora_data::testmasses::{TEST_MASS_CATEGORY, TestMassEntry, TestMassIndex, load_year};
+use pandora_data::visitors::VisitorSet;
 use pandora_data::{DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
-use pandora_model::{CategoryId, DerivedInput, FileDigest, ModelId, Object, Provenance};
+use pandora_model::{
+    CategoryId, DerivedInput, FileDigest, ModelId, Object, Provenance, StateVector,
+};
 
 use crate::error::WorldError;
 use crate::region::invalid;
 use crate::region::nbody::MODEL_ID;
-use crate::region::testmass_start::{DerivedTestMass, derive_from_year};
+use crate::region::testmass_start::{
+    DerivedTestMass, derive_from_year, propagate_with_non_gravity,
+};
+use crate::visitors::{law_of, visitor_object};
 use crate::world::{SOLAR_SYSTEM_REGION, WorldConfig};
+use pandora_sim::testmass::NonGravity;
 
 /// Ce qu'il faut pour (re)construire le monde du système solaire à une date : données, jeu de masses-tests, origine
 /// de la région et configuration. Le même `SolarBuild` sert au démarrage et à chaque saut.
@@ -103,6 +110,29 @@ pub fn solar_initial_conditions(
     solar_initial_conditions_tweaked(root, ds, index, t0_tdb_s, threads, progress, |_| {})
 }
 
+/// Comme [`solar_initial_conditions`] ; `with_visitors` faux : sans les visiteurs réels de `ds`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn solar_initial_conditions_of(
+    root: &DataRoot,
+    ds: &DataSet,
+    index: Option<&TestMassIndex>,
+    t0_tdb_s: f64,
+    threads: usize,
+    progress: &mut dyn FnMut(f64),
+    with_visitors: bool,
+) -> Result<InitialConditions, WorldError> {
+    build_initial(
+        root,
+        ds,
+        index,
+        t0_tdb_s,
+        threads,
+        progress,
+        |_| {},
+        with_visitors,
+    )
+}
+
 /// Comme [`solar_initial_conditions`], avec `tweak` appliqué aux conditions initiales des corps massifs AVANT la dérivation des
 /// masses-tests (qui lit leurs états). Sert aux preuves indépendantes des tests (une règle d'état initial remise à l'ancienne,
 /// par exemple pour montrer qu'une empreinte ne change que par elle) ; le produit passe par [`solar_initial_conditions`].
@@ -118,10 +148,26 @@ pub fn solar_initial_conditions_tweaked(
     progress: &mut dyn FnMut(f64),
     tweak: impl FnOnce(&mut InitialConditions),
 ) -> Result<InitialConditions, WorldError> {
+    build_initial(root, ds, index, t0_tdb_s, threads, progress, tweak, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_initial(
+    root: &DataRoot,
+    ds: &DataSet,
+    index: Option<&TestMassIndex>,
+    t0_tdb_s: f64,
+    threads: usize,
+    progress: &mut dyn FnMut(f64),
+    tweak: impl FnOnce(&mut InitialConditions),
+    with_visitors: bool,
+) -> Result<InitialConditions, WorldError> {
+    let visitors = ds.visitors.as_deref().filter(|_| with_visitors);
     let mut init = initial_conditions(root, ds, t0_tdb_s).map_err(WorldError::Data)?;
     tweak(&mut init);
     let Some(index) = index else {
         progress(0.0);
+        add_visitors(root, ds, visitors, &mut init, threads)?;
         progress(1.0);
         return Ok(init);
     };
@@ -144,6 +190,57 @@ pub fn solar_initial_conditions_tweaked(
     init.digests.push(index.digest.clone());
     init.digests.push(year.digest);
     init.digests.extend(derivation_digests);
-    dedup_by_path(&mut init.digests);
+    add_visitors(root, ds, visitors, &mut init, threads)?;
     Ok(init)
+}
+
+/// Ajoute les visiteurs réels de `ds` (aucun sans [`DataSet::with_visitors`]), APRÈS les masses-tests : propagés à l'ancre
+/// depuis leur état stocké le plus proche, à part, avec leur force ; les bits des autres corps n'en dépendent pas.
+fn add_visitors(
+    root: &DataRoot,
+    ds: &DataSet,
+    visitors: Option<&VisitorSet>,
+    init: &mut InitialConditions,
+    threads: usize,
+) -> Result<(), WorldError> {
+    let Some(set) = visitors else {
+        dedup_by_path(&mut init.digests);
+        return Ok(());
+    };
+    let anchor = init.grid_epoch_tdb_s;
+    // Tous les états sont au 1er janvier : une seule époque de départ.
+    let starts: Vec<(f64, StateVector)> = set
+        .visitors
+        .iter()
+        .map(|v| v.nearest_state(anchor))
+        .collect();
+    let Some(&(epoch, _)) = starts.first() else {
+        return Ok(());
+    };
+    let exact = epoch == anchor;
+    let objects: Vec<_> = set
+        .visitors
+        .iter()
+        .map(|v| visitor_object(v, epoch, exact))
+        .collect();
+    // Avant l'ancre, le Soleil est le vrai : facteur 1.
+    let forces: Vec<_> = objects
+        .iter()
+        .filter_map(|o| law_of(o).map(|law| NonGravity { law, scale: 1.0 }))
+        .collect();
+    let states: Vec<StateVector> = starts.iter().map(|(_, s)| *s).collect();
+    let derived = propagate_with_non_gravity(
+        root,
+        ds,
+        epoch,
+        &states,
+        &forces,
+        anchor,
+        threads,
+        &mut init.digests,
+    )?;
+    init.objects.extend(objects.into_iter().zip(derived));
+    init.digests.push(set.digest.clone());
+    dedup_by_path(&mut init.digests);
+    Ok(())
 }

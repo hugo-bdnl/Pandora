@@ -706,6 +706,12 @@ fn digest_warnings(build: &SolarBuild<'_>, saved: &[FileDigest]) -> Vec<ImportWa
     if let Some(index) = &build.test_masses {
         current.push(&index.digest);
     }
+    // Les visiteurs ne sont comparés que si la partie les a : une partie d'avant leur ajout n'est pas différente.
+    if let Some(set) = &build.ds.visitors
+        && crate::visitors::built_with_visitors(saved)
+    {
+        current.push(&set.digest);
+    }
     let mut paths: Vec<&str> = Vec::new();
     for d in current {
         let differs = saved

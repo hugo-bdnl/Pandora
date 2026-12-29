@@ -123,12 +123,18 @@ def main():
         near = vectors(command, [tp + h / 24 for h in range(-14, 15)], "peri-" + name, "500@10")
         k = next(i for i in range(len(near) - 1) if near[i][1][:3] @ near[i][1][3:] < 0 <= near[i + 1][1][:3] @ near[i + 1][1][3:])
         (j0, s0), mu, lo, hi = near[k], gm[0], 0.0, 3600.0
-        for _ in range(60):                                                  # moins d'une heure : deux corps suffisent
+        for _ in range(60):                                                  # premiere estimation, a deux corps, a quelques secondes pres
             mid = (lo + hi) / 2
             a, b = kepler_step(s0[:3], s0[3:], mu, mid - 0.5), kepler_step(s0[:3], s0[3:], mu, mid + 0.5)
             lo, hi = (mid, hi) if a @ a > b @ b else (lo, mid)
-        q = np.linalg.norm(kepler_step(s0[:3], s0[3:], mu, lo))
-        print("  passage au plus pres du Soleil (Horizons) : JD TDB %.6f, %.1f km = %.9f au" % (j0 + lo / DAY, q / 1e3, q / AU))
+        # Zero de r.v sur des etats Horizons a moins de 60 s : extrapoler une heure a deux corps oublie a_NG (2 s et 0,3 km pour 1I).
+        guess = j0 + lo / DAY
+        close = vectors(command, [guess + s / DAY for s in (-20, -10, 0, 10, 20)], "zero-" + name, "500@10")
+        t = np.array([(j - guess) * DAY for j, _ in close])
+        slope, at0 = np.polyfit(t, [s[:3] @ s[3:] for _, s in close], 1)
+        zero = -at0 / slope
+        q = np.polyval(np.polyfit(t, [np.linalg.norm(s[:3]) for _, s in close], 2), zero)
+        print("  passage au plus pres du Soleil (Horizons) : JD TDB %.6f, %.1f km = %.9f au" % (guess + zero / DAY, q / 1e3, q / AU))
 
 
 if __name__ == "__main__":

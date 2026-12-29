@@ -34,6 +34,7 @@ use pandora_data::{DataError, DataRoot, DataSet, InitialConditions, calendar, in
 use pandora_model::{FileDigest, ObjectId, PropertyKey, StateVector, keys};
 use pandora_sim::constants::{DAY_S, DEFAULT_EPS};
 use pandora_sim::integrator::{Integrator, step_natural};
+use pandora_sim::testmass::NonGravity;
 use pandora_sim::{
     BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, State, TestMassConfig,
     TestMassPropagator, TestMassSet, ZonalField,
@@ -284,7 +285,41 @@ pub fn propagate_test_masses_with_interval(
         threads,
         model,
         resync_interval_d,
+        &[],
         &mut discarded,
+    )
+}
+
+/// Comme [`propagate_test_masses`] pour des masses-tests soumises à une force non gravitationnelle (visiteurs réels,
+/// § 3.1) : `forces[i]` agit sur `states[i]`. `digests` : voir [`propagate_collecting`].
+///
+/// # Errors
+/// Celles de [`propagate_test_masses`], ou des listes de longueurs différentes.
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_with_non_gravity(
+    root: &DataRoot,
+    ds: &DataSet,
+    from_tdb_s: f64,
+    states: &[StateVector],
+    forces: &[NonGravity],
+    to_tdb_s: f64,
+    threads: usize,
+    digests: &mut Vec<FileDigest>,
+) -> Result<Vec<StateVector>, WorldError> {
+    if states.len() != forces.len() {
+        return Err(invalid("une force par masse-test exigée"));
+    }
+    propagate_collecting(
+        root,
+        ds,
+        from_tdb_s,
+        states,
+        to_tdb_s,
+        threads,
+        &ProductModel,
+        f64::INFINITY,
+        forces,
+        digests,
     )
 }
 
@@ -300,6 +335,7 @@ pub(crate) fn propagate_collecting(
     threads: usize,
     model: &dyn MassiveExtension,
     resync_interval_d: f64,
+    forces: &[NonGravity],
     digests: &mut Vec<FileDigest>,
 ) -> Result<Vec<StateVector>, WorldError> {
     check_span(from_tdb_s, to_tdb_s, resync_interval_d)?;
@@ -311,6 +347,11 @@ pub(crate) fn propagate_collecting(
         let mut propagator = ring_propagator(
             root, ds, leg_from, &current, leg_to, threads, model, digests,
         )?;
+        for (i, force) in forces.iter().enumerate() {
+            propagator
+                .set_particle_non_gravity(i, Some(*force))
+                .map_err(sim)?;
+        }
         if leg_to > leg_from {
             propagator.propagate_exact_to(leg_to).map_err(sim)?;
         } else {
@@ -590,6 +631,7 @@ pub(crate) fn derive_from_year(
             threads,
             &ProductModel,
             ProductModel.resync_interval_d(),
+            &[],
             &mut digests,
         )?;
         for (k, state) in members.into_iter().zip(derived) {

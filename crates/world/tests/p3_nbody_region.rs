@@ -240,6 +240,7 @@ fn build_of(init: &InitialConditions) -> RegionBuild {
             .map_or(0.0, |q| q.value_si)
     };
     RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Default::default(),
         zonal: None,
         systems: None,

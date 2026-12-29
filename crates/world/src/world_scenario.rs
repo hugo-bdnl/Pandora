@@ -17,6 +17,7 @@ use pandora_scenario::{
 
 use crate::error::WorldError;
 use crate::solar_build::SolarBuild;
+use crate::visitors::built_with_visitors;
 use crate::world::{SOLAR_SYSTEM_REGION, World};
 use crate::world_suspend::LONG_ADVANCE_KIND;
 
@@ -180,7 +181,13 @@ impl World {
         check_event_kinds(&log, &reg)?;
         check_log_identifiers(&log, Some(&reg))?;
         check_long_advances(log.iter(), s.present_tdb_s)?;
-        let world = World::new_solar(reg, build, s.t0_tdb_s, progress)?;
+        let world = World::new_solar_replayed(
+            reg,
+            build,
+            s.t0_tdb_s,
+            progress,
+            built_with_visitors(&s.data_digests),
+        )?;
         if s.regions.as_slice() != world.snapshots.anchor_regions().as_slice() {
             return Err(WorldError::ScenarioMismatch { what: "regions" });
         }

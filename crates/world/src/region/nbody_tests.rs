@@ -32,6 +32,7 @@ fn small_build() -> RegionBuild {
         velocity_m_per_s: [0.0; 3],
     };
     RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Default::default(),
         zonal: None,
         systems: None,

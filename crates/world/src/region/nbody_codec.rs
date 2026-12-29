@@ -35,7 +35,7 @@ use pandora_sim::{
 };
 
 use pandora_sim::subsystem::SubsystemSnapshot;
-use pandora_sim::testmass::MemberOrbit;
+use pandora_sim::testmass::{MAX_NON_GRAVITY_FORCES, MemberOrbit, NonGravLaw, NonGravity};
 
 use super::snapshot::NBodySnapshot;
 use super::subsystems::{Dissolved, LiveSnapshot, SubsystemsSnapshot};
@@ -44,6 +44,14 @@ use super::{LOCAL_MASSIVE_THREADS, Local, ReplayBudget};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
 pub(crate) const VERSION: u32 = 3;
+
+/// Version 4 (lot A5a d'E2.2a) : la version 3 suivie des forces non gravitationnelles des visiteurs réels (effectif, puis
+/// indice de particule, neuf constantes de la loi et facteur `L/L☉`). Écrite seulement quand il y en a : une partie sans
+/// visiteur reste en version 3, à l'octet près.
+pub(crate) const VERSION_WITH_NON_GRAVITY: u32 = 4;
+
+/// Octets d'une entrée de force non gravitationnelle.
+const NON_GRAVITY_BYTES: usize = 8 + 10 * 8;
 
 /// Dernière version d'avant le lot 4b (le point B du global portait `mu_S`, `lunes-et-aplatissement.md` § 4.2 avant le 2026-12-18) :
 /// connue de l'en-tête pour être refusée avec `SaveError::PreBarycentreGm` par `decode_snapshot`, jamais lue (aucune migration).
@@ -241,6 +249,63 @@ impl NBodySnapshot<Ias15> {
                 }
             }
         }
+    }
+
+    /// Forces des visiteurs réels, à la suite de la version 3.
+    pub(crate) fn encode_non_gravity(&self, out: &mut Vec<u8>) {
+        let forces = self.test_masses.non_gravity();
+        if forces.is_empty() {
+            return;
+        }
+        put_usize(out, forces.len());
+        for (index, ng) in forces {
+            put_usize(out, index);
+            let l = ng.law;
+            put_f64s(
+                out,
+                &[
+                    l.a1_au_per_d2,
+                    l.a2_au_per_d2,
+                    l.a3_au_per_d2,
+                    l.dt_d,
+                    l.aln,
+                    l.nm,
+                    l.nn,
+                    l.nk,
+                    l.r0_au,
+                    ng.scale,
+                ],
+            );
+        }
+    }
+
+    /// Lit la suite de la version 4.
+    pub(crate) fn decode_non_gravity(&mut self, r: &mut ByteReader<'_>) -> Result<(), SimError> {
+        let n = r.count(NON_GRAVITY_BYTES, "forces non gravitationnelles")?;
+        if n == 0 || n > MAX_NON_GRAVITY_FORCES {
+            return Err(invalid(
+                "version 4 : nombre de forces non gravitationnelles",
+            ));
+        }
+        let forces = (0..n)
+            .map(|_| {
+                let index = r.index("particule")?;
+                let v = r.f64_array::<10>("loi non gravitationnelle")?;
+                let law = NonGravLaw {
+                    a1_au_per_d2: v[0],
+                    a2_au_per_d2: v[1],
+                    a3_au_per_d2: v[2],
+                    dt_d: v[3],
+                    aln: v[4],
+                    nm: v[5],
+                    nn: v[6],
+                    nk: v[7],
+                    r0_au: v[8],
+                };
+                Ok((index, NonGravity { law, scale: v[9] }))
+            })
+            .collect::<Result<Vec<_>, SimError>>()?;
+        self.test_masses.set_non_gravity(&forces)
     }
 
     /// Décode une section ; `budget` est celui du chargement du fichier (partagé par toutes ses régions).

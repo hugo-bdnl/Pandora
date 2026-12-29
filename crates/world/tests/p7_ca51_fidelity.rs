@@ -588,14 +588,16 @@ fn replacing_the_analytic_primary_keeps_the_absolute_state_of_the_orbiters() {
         assert!((after.position_m[k] - before.position_m[k]).abs() <= ENF_22_JUMP_M);
         assert!((after.velocity_m_per_s[k] - before.velocity_m_per_s[k]).abs() <= 1.0e-6);
     }
-    // Tout ou rien : un primaire qui rend l'orbite non liée est refusé, la région ne change pas.
+    // Tout ou rien : un primaire qui rend une orbite rectiligne et non liée est refusé, la région ne change pas.
     let digest = |r: &AnalyticRegion| {
         let mut h = sha2::Sha256::default();
         r.hash_into(&mut h);
         sha2::Digest::finalize(h)
     };
     let reference = digest(&region);
-    let runaway = state([0.0; 3], [1.0e6, 0.0, 0.0]);
+    let mut runaway = region.state(1, 2.0e6).unwrap();
+    runaway.position_m[0] -= 1.0e11;
+    runaway.velocity_m_per_s[0] -= 1.0e6;
     assert!(
         region
             .apply(

@@ -6,7 +6,8 @@
 //! - le primaire se déplace en ligne droite à la vitesse du **barycentre de la région** `Σ GMᵢ vᵢ / Σ GMᵢ` (calculée à
 //!   la construction), pas à sa vitesse instantanée, qui contient son mouvement de reflet : ce reflet est ignoré
 //!   (limite documentée) ;
-//! - orbites liées seulement (`sim::kepler`) : un état hyperbolique est refusé, jamais converti en silence ;
+//! - un orbiteur direct du primaire non lié suit son hyperbole (`unbound.rs`) ; lune, barycentre de système, parabole et
+//!   trajectoire rectiligne sont refusés, jamais convertis en silence ;
 //! - **systèmes planète + lunes** (lot 1d d'E1.2, ADR-0029 § 1, `lunes-et-aplatissement.md` § 8) : le primaire d'une lune est
 //!   sa planète, pas le Soleil. Le barycentre `B` du système suit sa conique autour du Soleil (GM `GM_☉ + mu_S`), chaque lune
 //!   sa conique planétocentrique (GM `mu_P' + mu_m`), et la planète `rho_P = - Somme (mu_m / mu_S) d_m` : `B` reste en
@@ -34,12 +35,17 @@ use crate::error::WorldError;
 /// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé »).
 mod group;
 mod snapshot;
+mod unbound;
 
 pub use group::AnalyticGroup;
 pub(crate) use group::group_barycentre;
 use group::{GroupState, check_layout, group_mu, weighted_state};
 use snapshot::AnalyticSnapshot;
-pub(crate) use snapshot::{CODEC, CODEC_VERSION, VERSION_BEFORE_4B, decode_snapshot};
+pub(crate) use snapshot::{
+    CODEC, CODEC_VERSION, VERSION_BEFORE_4B, VERSION_WITH_UNBOUND, decode_snapshot,
+    decode_snapshot_with_unbound,
+};
+use unbound::{DirectOrbit, Hyperbola, direct_orbit};
 
 pub const MODEL_ID: &str = "kepler-conic";
 
@@ -52,6 +58,8 @@ enum Slot {
         epoch_tdb_s: f64,
     },
     Orbiter(ConicElements),
+    /// Orbiteur direct non lié.
+    Unbound(Hyperbola),
     /// Planète d'un système (groupe `group`) : `r_B + rho_P`, sans éléments propres.
     Planet {
         group: usize,
@@ -87,6 +95,13 @@ fn subtract(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn around(primary: StateVector, (r, v): ([f64; 3], [f64; 3])) -> StateVector {
+    StateVector {
+        position_m: add(primary.position_m, r),
+        velocity_m_per_s: add(primary.velocity_m_per_s, v),
+    }
 }
 
 /// GM d'un objet : refus d'une valeur non finie ou négative.
@@ -163,21 +178,33 @@ fn anchor(
                 },
                 epoch_tdb_s: t_tdb_s,
             },
-            None => Slot::Orbiter(
-                elements_from_state(
-                    subtract(s.position_m, primary_position),
-                    subtract(s.velocity_m_per_s, abs[primary].velocity_m_per_s),
-                    gm_primary + gm[i],
-                    t_tdb_s,
-                )
-                .map_err(sim_error)?,
-            ),
+            None => match direct_orbit(
+                subtract(s.position_m, primary_position),
+                subtract(s.velocity_m_per_s, abs[primary].velocity_m_per_s),
+                gm_primary + gm[i],
+                t_tdb_s,
+            )
+            .map_err(sim_error)?
+            {
+                DirectOrbit::Ellipse(elements) => Slot::Orbiter(elements),
+                DirectOrbit::Hyperbola(hyperbola) => Slot::Unbound(hyperbola),
+            },
         });
     }
     Ok((slots, groups))
 }
 
 impl AnalyticRegion {
+    /// Un orbiteur direct d'état relatif `(r, v)` au primaire a-t-il une orbite que la région sait porter ?
+    pub(crate) fn carries_direct_orbit(
+        r_m: [f64; 3],
+        v_m_per_s: [f64; 3],
+        mu_m3_per_s2: f64,
+        t_tdb_s: f64,
+    ) -> bool {
+        direct_orbit(r_m, v_m_per_s, mu_m3_per_s2, t_tdb_s).is_ok()
+    }
+
     /// Région dont les orbiteurs sont sans masse : équivaut à `with_masses` avec un GM nul pour chacun.
     pub fn new(
         t0_tdb_s: f64,
@@ -280,10 +307,12 @@ impl AnalyticRegion {
                 }
             }
             // L'invariant « `slots[primary]` est `Primary` » est tenu par tous les constructeurs et `apply`.
-            Slot::Orbiter(_) | Slot::Planet { .. } | Slot::Moon { .. } => StateVector {
-                position_m: [0.0; 3],
-                velocity_m_per_s: [0.0; 3],
-            },
+            Slot::Orbiter(_) | Slot::Unbound(_) | Slot::Planet { .. } | Slot::Moon { .. } => {
+                StateVector {
+                    position_m: [0.0; 3],
+                    velocity_m_per_s: [0.0; 3],
+                }
+            }
         }
     }
 
@@ -489,11 +518,12 @@ impl RegionPropagator for AnalyticRegion {
                 self.member_state(*group, local, t_tdb_s)
             }
             Slot::Orbiter(el) => {
-                let (r, v) = state_from_elements(el, t_tdb_s).map_err(sim_error)?;
-                Ok(StateVector {
-                    position_m: add(primary.position_m, r),
-                    velocity_m_per_s: add(primary.velocity_m_per_s, v),
-                })
+                let relative = state_from_elements(el, t_tdb_s).map_err(sim_error)?;
+                Ok(around(primary, relative))
+            }
+            Slot::Unbound(h) => {
+                let relative = h.relative_state(t_tdb_s).map_err(sim_error)?;
+                Ok(around(primary, relative))
             }
         }
     }
@@ -627,6 +657,12 @@ impl RegionPropagator for AnalyticRegion {
                 Slot::Orbiter(el) => {
                     sha2::Digest::update(h, [1_u8]);
                     hash_elements(h, el);
+                }
+                Slot::Unbound(o) => {
+                    sha2::Digest::update(h, [4_u8]);
+                    for v in snapshot::hyperbola_values(o) {
+                        hash_f64(h, v);
+                    }
                 }
                 Slot::Planet { group } => {
                     sha2::Digest::update(h, [2_u8]);

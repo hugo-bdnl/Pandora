@@ -31,6 +31,7 @@ use crate::step_polynomial::StepPolynomial;
 use super::blocks::{Direction, block_end_rel_s};
 use super::contact::{TestMassContact, TestMassProps};
 use super::encounter::body_shells;
+use super::nongrav::NonGravity;
 use super::pair_cap::{PairCaps, polynomial_pair_cap_s};
 use super::particle::{ParticleState, ShardScratch, ShardStats};
 use super::pb::PbConfig;
@@ -910,7 +911,9 @@ impl TestMassPropagator {
         for p in &mut self.particles {
             // Les entrées de Roche déjà survenues restent (rebuild_for_field n'en crée aucune : R-2 b).
             let entries = std::mem::take(&mut p.tidal_entries);
+            let ng = p.ng.take();
             *p = ParticleState::with_props(p.x, p.v, p.props);
+            p.ng = ng;
             p.tidal_entries = entries;
         }
         Ok(())
@@ -1062,7 +1065,9 @@ impl TestMassPropagator {
         self.config.params.dt_max_test_mass_s = dt_max_s;
         for p in &mut self.particles {
             let entries = std::mem::take(&mut p.tidal_entries);
+            let ng = p.ng.take();
             *p = ParticleState::with_props(p.x, p.v, p.props);
+            p.ng = ng;
             p.tidal_entries = entries;
         }
         Ok(())
@@ -1071,6 +1076,35 @@ impl TestMassPropagator {
     /// Vrai si les tables de GM / rayons / primaire / 1PN sont celles de `field`.
     pub fn has_field(&self, field: &TestMassField) -> bool {
         self.config.field() == *field
+    }
+
+    /// Force non gravitationnelle de la masse-test `i`.
+    pub fn particle_non_gravity(&self, i: usize) -> Option<NonGravity> {
+        self.particles.get(i).and_then(|p| p.ng.as_deref().copied())
+    }
+
+    /// Pose la force de la masse-test `i`. Force discontinue : seulement quand aucun bloc n'est gardé (construction, ou
+    /// après [`Self::reanchor`]), et le prédicteur repart à neuf.
+    ///
+    /// # Errors
+    /// Bloc encore gardé, indice inconnu ou force invalide (rien n'est modifié).
+    pub fn set_particle_non_gravity(
+        &mut self,
+        i: usize,
+        ng: Option<NonGravity>,
+    ) -> Result<(), SimError> {
+        if !self.spans.is_empty() || ng.is_some_and(|f| !f.is_valid()) {
+            return Err(SimError::Invalid(
+                "force non gravitationnelle : bloc gardé ou valeur refusée".into(),
+            ));
+        }
+        let p = self
+            .particles
+            .get_mut(i)
+            .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
+        p.ng = ng.map(Box::new);
+        p.reset_predictor();
+        Ok(())
     }
 
     /// Propriétés de contact (rayon, GM) de la masse-test `i`.

@@ -204,6 +204,8 @@ impl TestMassPropagator {
             .filter(|e| e.t_rel_s < t_rel_s)
             .copied()
             .collect();
+        // Un visiteur déplacé ou modifié garde sa force (§ 3.1).
+        fresh.ng = self.particles[i].ng.clone();
         let old_state = std::mem::replace(&mut self.particles[i], fresh);
         let old_records: Vec<Arc<Vec<f64>>> = self
             .spans

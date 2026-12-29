@@ -144,6 +144,18 @@ resizing, BC7 sRGB encoding with mips (project encoder `tools/textures/bc7_mode6
 | `data/ephemeris-subsystems/*.json` | Yearly daily state vectors of the moon subsystems (relative to each system centroid) and Mars (offset from barycentre 4), 1976 to 2076 (101 files + `manifest.json`) | JPL SSD / NAIF data, no usage condition stated |
 | `data/bodies/subsystems.json` | GM, radii, J2/J4, poles of the 18 subsystem bodies; Earth, Moon, Mercury and Venus blocks (Mercury J2 from MESSENGER HgM008, Venus J2 from Magellan MGNP180U, PDS Geosciences; `data/sources.json` ids 30, 31); frozen `a_f` and ΔJ of folded moons | JPL / NAIF / PDS data, no usage condition stated |
 
+## Interstellar visitors (`data/visitors/`, lot A5a of E2.2a)
+
+- Sources: JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api, state vectors and perihelion passage) and JPL
+  Small-Body Database API (https://ssd-api.jpl.nasa.gov/sbdb.api, orbit solutions 16, 54 and 55), retrieved 2026-12-29;
+  `data/sources.json` ids 1 and 2.
+- Modification: extraction by `python tools/data/cli.py visitors`. SHA-256
+  78b80c7aa5fa796758a10564642837761f74bfa1ea4dd35ec9c219d46c6225ab.
+
+| File | Content | Licence |
+|---|---|---|
+| `data/visitors/visitors.json` | 1I/ʻOumuamua, 2I/Borisov, 3I/ATLAS: yearly state vectors 1976-2076, orbit solution, passage | JPL SSD data, no usage condition stated |
+
 ## Test masses (`data/testmasses/`)
 
 - **Origin**: NASA/JPL Solar System Dynamics: SBDB Query API https://ssd-api.jpl.nasa.gov/sbdb_query.api (selection, queried

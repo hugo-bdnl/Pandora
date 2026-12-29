@@ -152,10 +152,10 @@ fn u3_every_event_kind_has_a_label() {
 fn u3_core_key_modules_have_the_documented_size() {
     assert_eq!(
         keys::events::ALL.len(),
-        28,
-        "11 erreurs, 7 titres, 10 avertissements"
+        32,
+        "12 erreurs, 7 titres, 11 avertissements, 2 mentions de formulaire"
     );
-    assert_eq!(keys::impact::ALL.len(), 44, "19 grandeurs, 25 mentions");
+    assert_eq!(keys::impact::ALL.len(), 45, "19 grandeurs, 26 mentions");
     assert!(keys::events::ALL.iter().all(|k| k.starts_with("event-")));
     assert!(keys::impact::ALL.iter().all(|k| looks_like_key(k)));
 }

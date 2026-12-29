@@ -166,7 +166,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-47 à EF-51, EF-53, EF-55 (E2.1) | [creation-astres.md](creation-astres.md), [tolerances.md](tolerances.md#création-dastres-e21) (`TOL-81` à `TOL-88`) |
 | EF-56 (E2.2a) | [evenements-astres.md § 1](evenements-astres.md#1-supernova-forcée), `TOL-89` à `TOL-91` |
 | EF-65, EF-29b (E2.2a) | [evenements-astres.md § 2](evenements-astres.md#2-rupture-par-marée), `TOL-92`, `TOL-93`, `TOL-21` |
-| EF-38, EF-39 | [evenements-astres.md § 3](evenements-astres.md#3-visiteurs), `TOL-94`, `TOL-95` |
+| EF-38, EF-39 | [evenements-astres.md § 3](evenements-astres.md#3-visiteurs), `TOL-94`, `TOL-95`, `TOL-106` |
 | EF-66 (E2.2a) | [evenements-astres.md § 4](evenements-astres.md#4-rapport-de-système-ef-66), `TOL-96` |
 | EF-63, EF-64 (E2.2a) | [evenements-astres.md § 5](evenements-astres.md#5-avance-longue), `TOL-97`, `TOL-98` |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |

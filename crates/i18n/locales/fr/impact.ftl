@@ -43,5 +43,6 @@ impact-estimate = Estimation : les débris sont indicatifs, aucune particule n'e
 impact-tidal-disruption-not-simulated = Sous la limite de marée d'un corps fluide avant le contact : l'impact l'emporte, rupture non calculée.
 impact-tidal-star-mass-loss-not-computed = Sous la limite de marée ; perte de matière d'une étoile non calculée.
 impact-mass-unknown = Une masse est inconnue : seuls la vitesse et l'angle d'impact sont donnés.
+impact-visitor-mass-unknown = Énergie inconnue : masse non mesurée
 impact-survivor-lighter = Le corps conservé est le moins massif des deux ; les lois d'impact prennent le plus massif pour cible.
 spawn-aim-massive-projectile-approximate = Projectile massif visé : le tir le traite comme une masse-test et ignore son attraction sur la cible ; l'impact peut s'écarter de la date et du point visés.

@@ -43,5 +43,6 @@ impact-estimate = Estimate: debris figures are indicative, no particle is simula
 impact-tidal-disruption-not-simulated = Below the tidal limit of a fluid body before contact: the impact prevails, disruption not computed.
 impact-tidal-star-mass-loss-not-computed = Below the tidal limit; mass loss of a star not computed.
 impact-mass-unknown = A mass is unknown: only the impact speed and angle are given.
+impact-visitor-mass-unknown = Unknown energy: mass not measured
 impact-survivor-lighter = The surviving body is the lighter of the two; the impact laws take the heavier one as the target.
 spawn-aim-massive-projectile-approximate = Aimed massive projectile: the shot treats it as a test mass and ignores its pull on the target; the impact may differ from the aimed date and point.

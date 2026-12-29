@@ -206,6 +206,7 @@ mod tests {
             ));
         }
         RegionBuild {
+            non_gravity: Vec::new(),
             flat_planets: Default::default(),
             zonal: None,
             systems: None,

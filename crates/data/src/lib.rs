@@ -22,6 +22,7 @@ pub mod stars;
 pub mod subsystem_bodies;
 pub mod subsystems;
 pub mod testmasses;
+pub mod visitors;
 
 pub use bodies::BodyRecord;
 pub use error::DataError;

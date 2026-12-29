@@ -10,7 +10,8 @@
 //!
 //! `trajectory.frame` : `barycentric` (état saisi tel quel, repère local de la région), `relative` (état du corps
 //! `reference` à `t_e` plus l'état saisi, même région, `TOL-29`) ou `aimed` (état rendu par la requête de visée
-//! [`pandora_events::AimQuery`] : le projectile touche `target` à `impact_epoch_tdb_s`, EF-23).
+//! [`pandora_events::AimQuery`] : le projectile touche `target` à `impact_epoch_tdb_s`, EF-23) ou `visitor` (visiteur
+//! interstellaire inventé, EF-39 : [`crate::creator::VisitorPath`], `kind` `meteor` ou `asteroid`).
 //!
 //! # Catégorie et rôle dynamique (C2 du plan, ADR-0011 point 2)
 //! Il n'y a plus de catégorie `spawned` : un corps créé prend une catégorie existante, donc un seul rôle dynamique.
@@ -43,6 +44,7 @@ use std::collections::BTreeMap;
 use crate::bounds;
 use crate::categories::{Asteroid, Planet, Star, TestMass};
 use crate::creator::isolated::isolated_warnings;
+use crate::creator::{VisitorPath, VisitorPose, check_visitor, pose_visitor};
 use crate::stellar::{self, Domain};
 use pandora_events::{
     AimQuery, Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
@@ -109,6 +111,8 @@ pub enum Trajectory {
         impact_parameter: f64,
         azimuth_rad: f64,
     },
+    /// Visiteur interstellaire : l'état se déduit de la vitesse d'arrivée autour d'un centre (§ 3.2).
+    Visitor(VisitorPath),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -162,6 +166,12 @@ pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> 
             bounds::check_state(state)?;
         }
         Trajectory::Aimed { .. } => check_aim(&p.trajectory)?,
+        Trajectory::Visitor(path) => {
+            if !matches!(p.kind, SpawnKind::Meteor | SpawnKind::Asteroid) {
+                return Err(invalid("visiteur : kind meteor ou asteroid exigé"));
+            }
+            check_visitor(path)?;
+        }
     }
     Ok(p)
 }
@@ -327,7 +337,40 @@ fn resolve(p: &Payload, ctx: &EventContext<'_>, massive: bool) -> Result<Resolve
             warnings: Vec::new(),
         }),
         Trajectory::Aimed { .. } => resolve_aimed(p, ctx, massive),
+        Trajectory::Visitor(path) => Ok(Resolved {
+            state: pose(p, path, ctx, massive)?.state,
+            warnings: Vec::new(),
+        }),
     }
+}
+
+fn pose(
+    p: &Payload,
+    path: &VisitorPath,
+    ctx: &EventContext<'_>,
+    massive: bool,
+) -> Result<VisitorPose, EventError> {
+    pose_visitor(
+        path,
+        RegionId(p.region),
+        ObjectId(p.object),
+        p.mass_kg,
+        massive,
+        ctx,
+    )
+}
+
+/// L'astre d'une charge utile de visiteur et son état posé : ce que `apply` écrirait (aperçu, G-6).
+pub(crate) fn posed_visitor(
+    p: &Payload,
+    ctx: &EventContext<'_>,
+) -> Result<(Object, VisitorPose), EventError> {
+    let Trajectory::Visitor(path) = &p.trajectory else {
+        return Err(invalid("trajectoire de visiteur attendue"));
+    };
+    let massive = is_massive(p.kind, p.mass_kg);
+    let posed = pose(p, path, ctx, massive)?;
+    Ok((build_object(p, ctx.event, massive), posed))
 }
 
 fn quantity(value_si: f64, unit: Unit, event: pandora_model::EventId) -> Quantity {

@@ -98,6 +98,7 @@ fn errors_m(case: usize, distance_m: f64, bulk_m_per_s: f64) -> (f64, f64) {
     )
     .expect("orbite liée");
     let build = RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Arc::new(Vec::new()),
         zonal: None,
         systems: None,

@@ -6,6 +6,7 @@
 //! surface, `g_t`, la densité de surface et le matériau se lisent sur `t`.
 
 use pandora_events::Report;
+use pandora_events::is_real_visitor;
 use pandora_model::{
     DerivedInput, EventId, MessageKey, ModelId, Object, Provenance, Quantity, QuantityRef,
     StateVector, Unit, keys,
@@ -408,7 +409,13 @@ pub fn impact_report(inputs: &ImpactInputs<'_>) -> Report {
         if let Some(g) = impact_geometry(&inputs.survivor_state, &inputs.absorbed_state) {
             b.geometry_items(&g);
         }
-        b.warn("impact-mass-unknown");
+        // Visiteur interstellaire réel : sa masse n'est pas mesurée (TX-63).
+        let visitor = is_real_visitor(inputs.survivor) || is_real_visitor(inputs.absorbed);
+        b.warn(if visitor {
+            "impact-visitor-mass-unknown"
+        } else {
+            "impact-mass-unknown"
+        });
         return Report {
             title,
             items: b.items,

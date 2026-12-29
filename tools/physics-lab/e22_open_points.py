@@ -55,13 +55,13 @@ def presets():
     """Asymptote d'arrivée depuis l'état Horizons barycentrique de 1976 (masse totale), q et t_q héliocentriques du § 3.1."""
     data = json.loads((CACHE.parents[1] / "data/bodies/bodies.json").read_text(encoding="utf-8"))["bodies"]
     mu_tot = GM_SUN + sum(b["gm_m3_per_s2"]["value"] for b in data if b["horizons_id"] in list("45678"))
-    passage = {"1I": (2458005.994608, 0.256050340), "2I": (2458826.053623, 2.006523260), "3I": (2460977.982345, 1.356449297)}
+    passage = {"1I": (2458005.994585, 0.256050342), "2I": (2458826.053623, 2.006523260), "3I": (2460977.982345, 1.356449297)}
     out = {}
     print("PO-6  v_inf(km/s) lambda beta RA Dec theta q")
     for name, command in VISITORS.items():
         tp, q = passage[name]
         far, = vectors(command, [2442778.5], "far-" + name)
-        near = vectors(command, [tp], "atq-" + name, "500@10")[0][1]
+        near = vectors(command, [tp], f"atq-{name}-{tp}", "500@10")[0][1]
         v_inf, s, _, _ = reread(mu_tot, far[1][:3], far[1][3:])
         src = -s
         ecl = to_ecliptic(src)
@@ -85,8 +85,8 @@ def spread(v_infs):
         orbit = json.loads((CACHE / f"sbdb-{name}.json").read_text(encoding="utf-8"))["orbit"]
         base = {m["name"]: float(m["value"]) for m in orbit["model_pars"]}
         sig = float(next(m["sigma"] for m in orbit["model_pars"] if m["name"] == "A1"))
-        tp = {"1I": 2458005.994608, "2I": 2458826.053623, "3I": 2460977.982345}[name]
-        y0 = vectors(command, [tp - 365.25], "helio-" + name, "500@10")[0][1]
+        tp = {"1I": 2458005.994585, "2I": 2458826.053623, "3I": 2460977.982345}[name]
+        y0 = vectors(command, [tp - 365.25], f"helio-{name}-{tp}", "500@10")[0][1]
         ends = []
         for model in (base, {**base, "A1": base["A1"] + sig}):
             def rhs(_, y):

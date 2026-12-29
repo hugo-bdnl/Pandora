@@ -64,8 +64,8 @@ fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-/// Premier orbiteur (hors primaire) dont l'orbite n'est pas liée : énergie spécifique du mouvement relatif
-/// `v^2 / 2 - mu / r >= 0`, avec `mu = GM_parent + GM_objet` (même `mu` que la région analytique). Le parent est le primaire,
+/// Premier orbiteur que la région analytique ne sait pas porter : lune ou barycentre de système non lié (énergie
+/// spécifique `v^2 / 2 - mu / r >= 0`), ou orbiteur direct ni elliptique ni hyperbolique (parabole, rectiligne), avec `mu = GM_parent + GM_objet` (même `mu` que la région analytique). Le parent est le primaire,
 /// sauf pour un système de `groups` (lot 1d d'E1.2, `lunes-et-aplatissement.md` § 8) : une lune a sa planète pour parent, et
 /// la planète est jugée par le barycentre de son système (GM `GM_primaire + mu_S`).
 fn first_unbound(
@@ -73,6 +73,7 @@ fn first_unbound(
     bodies: &[RegionBody],
     states: &[StateVector],
     groups: &[AnalyticGroup],
+    t_tdb_s: f64,
 ) -> Option<ObjectId> {
     let (p_state, p_gm) = (states.get(primary)?, bodies.get(primary)?.gm_m3_per_s2);
     let gm: Vec<f64> = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
@@ -105,11 +106,15 @@ fn first_unbound(
                         p_gm + mu_s + g.residual_gm_m3_per_s2,
                     )
                 }
-                None => relative_energy(
-                    minus(s.position_m, p_state.position_m),
-                    minus(s.velocity_m_per_s, p_state.velocity_m_per_s),
-                    p_gm + b.gm_m3_per_s2,
-                ),
+                None => {
+                    let carried = AnalyticRegion::carries_direct_orbit(
+                        minus(s.position_m, p_state.position_m),
+                        minus(s.velocity_m_per_s, p_state.velocity_m_per_s),
+                        p_gm + b.gm_m3_per_s2,
+                        t_tdb_s,
+                    );
+                    return (!carried).then_some(b.id);
+                }
             };
             // Seule une énergie strictement négative est liée ; une énergie non finie est refusée aussi.
             (!bound(energy)).then_some(b.id)
@@ -241,7 +246,7 @@ impl World {
         let states = self.read_region_states(rank, t_e)?;
         let bodies = self.region_bodies(rank, &states)?;
         let groups = self.analytic_groups(&bodies);
-        match first_unbound(primary, &bodies, &states, &groups) {
+        match first_unbound(primary, &bodies, &states, &groups, t_e) {
             Some(object) => Err(refused(FidelityRefusal::UnboundOrbit(object))),
             None => Ok(()),
         }
@@ -284,12 +289,20 @@ impl World {
             Ok(()) => Ok(Processed::Applied(fidelity_report(
                 outcome.report,
                 plan.target,
+                self.has_real_visitors(plan.rank),
             ))),
             Err(e) => {
                 self.restore_snapshot(&before)?;
                 Ok(Processed::Skipped(SkipReason::of(&e)))
             }
         }
+    }
+
+    fn has_real_visitors(&self, rank: usize) -> bool {
+        let region = self.regions[rank].id;
+        self.store
+            .iter()
+            .any(|o| o.region == region && pandora_events::is_real_visitor(o))
     }
 
     /// Étapes 2 à 4 : lecture exacte, propagateur neuf, échange. Le propagateur vivant n'est remplacé qu'en dernier ;
@@ -321,7 +334,7 @@ impl World {
         let primary = self.analytic_primary(rank)?;
         // Sur l'état exact (la vérification d'avant écriture a lu la sortie dense) : un cas limite est refusé ici.
         let groups = self.analytic_groups(bodies);
-        if let Some(object) = first_unbound(primary, bodies, states, &groups) {
+        if let Some(object) = first_unbound(primary, bodies, states, &groups, t_e) {
             return Err(refused(FidelityRefusal::UnboundOrbit(object)));
         }
         let gm = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
@@ -492,7 +505,12 @@ impl World {
         // Un amas de débris reste un point massif d'un niveau à l'autre (EVA § 2.4).
         let oblate = crate::zonal::without_debris(&self.oblate, &self.debris_ids());
         let zonal = crate::zonal::zonal_field_for(&bodies, &oblate)?;
+        let non_gravity = crate::visitors::non_gravity_of(
+            bodies.iter().filter_map(|b| self.store.get(b.id)),
+            primary.and_then(|id| self.store.get(id)),
+        );
         let build = RegionBuild {
+            non_gravity,
             flat_planets: Arc::clone(&self.flat_planets),
             zonal,
             systems,
@@ -558,7 +576,7 @@ fn global_massive(bodies: &[RegionBody], systems: Option<&SystemsBuild>) -> Vec<
 
 /// Rapport de l'événement : vers l'analytique ou le figé, l'avertissement « non modélisé » (limites de
 /// modele-dynamique.md : ni contacts, ni perturbations, ni orbite non liée) ; vers N-corps, rien à signaler.
-fn fidelity_report(report: Option<Report>, target: Fidelity) -> Option<Report> {
+fn fidelity_report(report: Option<Report>, target: Fidelity, visitors: bool) -> Option<Report> {
     if target == Fidelity::NBody {
         return report;
     }
@@ -571,5 +589,10 @@ fn fidelity_report(report: Option<Report>, target: Fidelity) -> Option<Report> {
     report
         .warnings
         .push(MessageKey::from_static(warning::FIDELITY_NOT_MODELLED));
+    if visitors {
+        report
+            .warnings
+            .push(MessageKey::from_static(warning::FIDELITY_NON_GRAVITY));
+    }
     Some(report)
 }

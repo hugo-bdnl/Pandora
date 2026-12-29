@@ -519,6 +519,8 @@ impl World {
             self.wake()?;
         }
         let processed = self.process_event(envelope)?;
+        // Un événement peut changer l'éclat du Soleil, donc la force des visiteurs réels.
+        self.sync_non_gravity()?;
         self.applied = Some(EventKey::from(envelope));
         match processed {
             Processed::Applied(event_report) => {

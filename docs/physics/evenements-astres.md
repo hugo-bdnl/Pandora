@@ -1,6 +1,6 @@
 # Fin d'une étoile, rupture par marée, visiteurs, rapport de système, avance longue (E2.2a)
 
-_Version : 2026-12-24, § 4 précisé le 2026-12-28 (groupes d'étoiles, étoile seule, plus aucune étoile), relecture du lot A4a le 2026-12-29 (§ 1.1 unité, § 1.7 astres concernés, § 1.9 contact avec un reste). Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
+_Version : 2026-12-24, § 4 précisé le 2026-12-28 (groupes d'étoiles, étoile seule, plus aucune étoile), relecture du lot A4a le 2026-12-29 (§ 1.1 unité, § 1.7 astres concernés, § 1.9 contact avec un reste), relecture du lot A5a le même jour (§ 3.1 : passage de 1I, niveau analytique). Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99`, `TOL-106` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
 Exigences EF-38, 39, 56, 63 à 66 ; décisions D177 à D184 ; [ADR-0033](../adr/0033-temps-au-dela-de-2076-avance-et-bond.md). Options écartées : [options-e2.2.md](options-e2.2.md)._
 
 Hors de ce fichier (E2.2b) : âge et vieillissement d'une étoile, vent, bond. Une valeur marquée **convention** est un choix de Pandora, sans loi
@@ -345,7 +345,7 @@ r' = |r(t − DT)|                                      à deux corps depuis l'�
 A en au/j² : × 149 597 870 700 / 86 400²  → m/s²
 ```
 `DT` > 0 : la force suit la distance qu'avait l'objet `DT` **plus tôt**. Signe vérifié contre Horizons : l'inverser donne > 10⁶ km d'erreur à + 10 ans.
-Propagation par variables universelles ; `sim::kepler` refuse aujourd'hui l'hyperbole. Force ajoutée à Newton, 1PN et aux perturbateurs habituels.
+Propagation par variables universelles ; `sim::kepler` reste réservé aux ellipses. Force ajoutée à Newton, 1PN et aux perturbateurs habituels.
 
 | | 1I/ʻOumuamua | 2I/Borisov | 3I/ATLAS |
 |---|---|---|---|
@@ -356,9 +356,9 @@ Propagation par variables universelles ; `sim::kepler` refuse aujourd'hui l'hype
 | A3 | 1,57392261588653 × 10⁻⁸ | 2,835503220128475 × 10⁻⁹ | −8,294590264785863 × 10⁻⁹ |
 | DT (j) | 0 | −65,13009704907404 | +28,46530795960495 |
 | ALN ; NM ; NN ; NK ; R0 | 0,0408373333128795 ; 2 ; 3 ; 2,6 ; 5 | 1 ; 2 ; – ; 0 ; 1 | 1 ; 2 ; – ; 0 ; 1 |
-| Passage, JD TDB (Horizons) | 2458005,994608 | 2458826,053623 | 2460977,982345 |
-| Distance au Soleil (km) | 38 304 585,6 | 300 171 607,2 | 202 921 926,6 |
-| Distance (au) | 0,256050340 | 2,006523260 | 1,356449297 |
+| Passage, JD TDB (Horizons) | 2458005,994585 | 2458826,053623 | 2460977,982345 |
+| Distance au Soleil (km) | 38 304 585,9 | 300 171 607,2 | 202 921 926,6 |
+| Distance (au) | 0,256050342 | 2,006523260 | 1,356449297 |
 
 **Mesuré** (départ ~1 an avant le passage ; écart à Horizons en km) :
 
@@ -371,6 +371,8 @@ Propagation par variables universelles ; `sim::kepler` refuse aujourd'hui l'hype
 - Ces écarts comparent deux calculs du **même modèle**. L'erreur sur la vraie position est plus grande : A1 n'est connu qu'à 13 % (1I), 8 % (2I), 10 % (3I). Afficher `A1 ± σ`,
   le numéro de solution et sa date.
 - 1I : « force mesurée, cause débattue ». [MI18] la détecte à 30 σ et n'exige pas de composante transverse.
+- Passage : zéro de `r·v` sur les états héliocentriques de Horizons pris à moins de 60 s. Ne pas l'extrapoler à deux corps depuis un état horaire : sur 42 min, la force oubliée décale 1I de + 2,0 s et
+  de − 0,3 km (ancienne valeur de ce tableau, 2458005,994608, corrigée le 2026-12-29). 2I et 3I : moins de 0,1 s.
 - Ne pas prendre `tp` et `q` de [SBDB] comme vérité : éléments osculateurs, écart d'environ 1 h pour 3I.
 - **Masse** : inconnue. Masses-tests, sans masse d'impact : un impact est signalé « énergie inconnue ».
 - **Données** : fichier séparé, un état Horizons par an dans 1976-2076, solution consignée. Relire 3I avant la recette.
@@ -391,6 +393,10 @@ force et de l'orbite qui domine, et elle croît comme le temps. Écart entre `A1
 - `s` est un **ordre de grandeur** arrondi vers le haut pour couvrir `A2`, `A3`, `DT` et les angles, non propagés ; les corrélations de la solution sont ignorées. Ce n'est pas une borne garantie. En
   proportion c'est peu : à + 10 000 ans, 0,02 % de la distance pour 1I. On peut donc affirmer la direction et la distance, pas la place exacte.
 - Ne rien affirmer de plus : étoiles voisines et marée de la Galaxie ignorées (effet non chiffré), et aucune comparaison à Horizons au-delà de + 10 ans.
+- **Niveau « orbites analytiques »** : hyperbole autour du Soleil, sans planètes ni force ([modele-dynamique.md](modele-dynamique.md#régions-analytiques-et-figées-enf-22-adr-0013-lot-p7)). **Ne pas afficher `δ`** : pour 1I à
+  + 10 ans il vaut 2 × 10⁶ km, moins que l'erreur du niveau (3,5 × 10⁶ à 7 × 10⁷ km). À la place, à toute date, FR : « Non modélisé : planètes, force non gravitationnelle, contacts. »
+  EN: "Not modelled: planets, non-gravitational force, contacts." Visiteur inventé, sans cette force : « Non modélisé : planètes, contacts. » / "Not modelled: planets, contacts."
+  Après un retour en N-corps, l'erreur accumulée reste : traiter comme un système modifié, sans `δ`.
 - 3I dépasse 10⁵ au environ 8 200 ans après son passage : « hors de la zone visitable ». Système modifié : TX-35 remplace `δ`.
 
 ### 3.2 Visiteurs inventés

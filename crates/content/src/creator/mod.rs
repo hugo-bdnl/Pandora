@@ -22,10 +22,12 @@ mod system;
 mod temperature;
 mod throughput;
 pub(crate) mod values;
+mod visitor;
 
 pub use evaluate::{
-    Evaluation, PHOTOMETRY_TABLE_MAX_K, PHOTOMETRY_TABLE_MIN_K, equilibrium_temperature_of,
-    evaluate_modification, evaluate_new_body, pose_modification,
+    Evaluation, PHOTOMETRY_TABLE_MAX_K, PHOTOMETRY_TABLE_MIN_K, VisitorEvaluation,
+    equilibrium_temperature_of, evaluate_modification, evaluate_new_body, evaluate_visitor,
+    pose_modification,
 };
 pub use input::{BodyKind, CentreRef, NewBody, OrbitInput, Placement, TiltFrame};
 pub use isolated::{
@@ -62,6 +64,10 @@ pub use values::{
     CONVENTION_MODEL_ID, LUMINOSITY_MODEL_ID, OFF_MODEL_REASON_KEY, ORIENTATION_MODEL_ID,
     PLANET_EXTRAPOLATED_REASON_KEY, PLANET_LINKED_KEYS, STAR_LINKED_KEYS, USER_VALUE_MODEL_ID,
     is_creator_body, is_user_set,
+};
+pub use visitor::{
+    VISITOR_MIN_V_INF_M_PER_S, VisitorPath, VisitorPose, check_visitor, pose_visitor,
+    visitor_mass_kg,
 };
 
 /// Ce qu'est une valeur par défaut, pour ce que l'appelant affiche et la provenance qu'il écrit.

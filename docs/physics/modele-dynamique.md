@@ -630,8 +630,29 @@ numérique de source externe).
   képlérienne relative au primaire**, de GM `GM_primaire + GM_objet` (règle (1) ci-dessous, implémentée en P7).
   Aucune interaction mutuelle entre orbiteurs, **ni terme 1PN ni perturbation
   planétaire** (pas de précession) : une conique pure, valable pour un système fictif ou lointain, pas pour le système
-  solaire réel (qui reste en N-corps). **Orbites liées seulement** (`0 <= e < 1`) : un état hyperbolique, parabolique
-  ou rectiligne est refusé avec une erreur explicite, jamais converti en silence.
+  solaire réel (qui reste en N-corps par défaut). Orbite liée (`0 <= e < 1`) : ellipse (`sim::kepler`). **Orbite ouverte** d'un
+  orbiteur direct du primaire : hyperbole (règle ci-dessous, 2026-12-29). Jamais de conversion en silence.
+- **Orbites ouvertes (E2.2a, lot A5a, 2026-12-29)** : tout orbiteur direct du primaire non lié (visiteur réel ou inventé, astre éjecté) suit
+  son hyperbole autour du primaire, de GM `GM_primaire + GM_objet`. Formules : [evenements-astres.md § 3.2](evenements-astres.md#32-visiteurs-inventés),
+  état relatif lu au changement (`read_arrival`), puis état à `t` (`arrival_state`). Ni planètes, ni 1PN, **ni force non gravitationnelle**, ni contact.
+  - **Refusés, avec une erreur explicite** : lune non liée à sa planète ; barycentre d'un système planète + lunes non lié au primaire ;
+    orbite parabolique (`v∞² = v² − 2μ/r` nul) ou rectiligne (`|r × v|` nul).
+  - **Saut au changement de niveau** : **TOL-106** (TOL-41 ne couvre que les ellipses).
+  - **Erreur** : hyperbole contre Horizons, position relative au Soleil, en km. Mesures du 2026-12-29 pour 1I, 2I et 3I, à 14 dates de bascule chacun ; ordres de
+    grandeur, pas des bornes.
+
+    | Bascule vers l'analytique | + 1 an | + 10 ans |
+    |---|---|---|
+    | Loin du passage et des planètes | 1 × 10⁵ | 3,5 à 5,5 × 10⁶ (0,02 à 0,04 au) |
+    | 2026-01-01 : 1I ; 2I | 1 × 10⁵ | 3,8 × 10⁶ |
+    | 2026-01-01 : 3I (Jupiter à 0,40 au en mars 2026) | 1,8 × 10⁶ | 1,9 × 10⁷ (0,13 au) |
+    | Au passage : 1I ; 2I ; 3I | 3,5 × 10⁶ ; 3,9 × 10⁴ ; 1,4 × 10⁶ | 4,1 × 10⁷ ; 4,0 × 10⁶ ; 1,9 × 10⁷ |
+    | 5 ans avant le passage : 1I ; 2I ; 3I | 1 × 10⁵ | 7,4 × 10⁷ (0,5 au) ; 1,7 × 10⁷ ; 3,9 × 10⁷ |
+
+    En remontant le temps : jusqu'à 8,8 × 10⁷ km sur 10 ans (1I). Cause principale : le mouvement du Soleil dû aux planètes (~12 m/s), présent dans la vitesse
+    relative lue, puis les planètes croisées. La force non gravitationnelle ne domine que pour 1I près de son passage (3,5 × 10⁶ km à + 1 an).
+  - **Retour en N-corps** : l'état analytique est recopié (saut nul), donc **l'erreur accumulée reste** et se propage ensuite ; elle n'est pas corrigée. La force non
+    gravitationnelle d'un visiteur réel reprend à cet instant, depuis cette position. À dire dans l'avertissement.
 - **Passage N-corps (ou figé) vers analytique** : les éléments osculateurs sont calculés depuis l'état de l'objet moins
   celui du primaire, à l'instant du changement (ADR-0013 §3). Saut de position : **TOL-41**
   (`|Δr| ≤ 4,4 × 10⁻¹⁵ a (1 + 0,05/(1 − e))`, arrondi f64, pas une erreur de méthode) ; le saut ≤ 1 m d'ADR-0013 §3
@@ -644,16 +665,16 @@ numérique de source externe).
   à décider avant E3, aucun besoin en E1.1 (seul le système fictif de CA-51 est en analytique).
 - **Remplacement de l'état du primaire** (EF-16 sur sa position ou sa vitesse) : tout ou rien. L'état absolu courant de chaque
   orbiteur est conservé, le primaire est remplacé, les éléments relatifs sont recalculés autour de lui ; si une orbite
-  devient non liée, erreur explicite et aucune modification. Les planètes ne suivent pas le saut du primaire. La vitesse
+  devient non liée, elle suit la règle des orbites ouvertes ; dans un cas refusé, erreur explicite et aucune modification. Les planètes ne suivent pas le saut du primaire. La vitesse
   donnée au primaire devient la dérive du système (pas de retour au barycentre) : pour une édition de position seule,
   l'appelant (P5) passe la vitesse courante rendue par `state()` (reflet exclu).
 - **Changement de GM du primaire** (EF-16 sur sa masse) : chaque orbite repart de son état à l'instant de l'événement
   avec le nouveau GM (état continu, orbite différente ensuite).
 - **Limites du niveau analytique** (à afficher « non modélisé » dès qu'une région réelle passe en analytique) :
   aucune détection de contact (un objet dont le périastre est sous le rayon du primaire le traverse sans impact ;
-  deux orbiteurs se croisent sans collision) ; aucune trajectoire non liée (un EF-16 qui porte un objet au-delà de la
-  vitesse de libération, ou une perte de masse du primaire qui libère une orbite, est **refusé** alors que la
-  physique donnerait une fuite : passer d'abord la région en N-corps) ; aucune interaction entre régions
+  deux orbiteurs se croisent sans collision) ; une orbite libérée par un EF-16 ou par une perte de masse du primaire continue en
+  hyperbole pour un orbiteur direct, mais reste **refusée** pour une lune ou un système planète + lunes, alors que la
+  physique donnerait une fuite (passer d'abord la région en N-corps) ; aucune interaction entre régions
   (ADR-0013 option A) ; ni 1PN ni aplatissement ni marée.
 - **Règles des orbiteurs massifs (implémentées en P7, préalables à `set-fidelity` vers analytique en P5)** :
   (1) GM de chaque orbite = `GM_primaire + GM_objet` (mouvement relatif exact du problème à deux corps ; avec

@@ -117,6 +117,7 @@ fn world(faults: &Arc<Faults>, faulty: u32) -> World {
         .map(|region| {
             let id = ObjectId(u64::from(region));
             let build = RegionBuild {
+                non_gravity: Vec::new(),
                 t0_tdb_s: 0.0,
                 grid_epoch_tdb_s: 0.0,
                 primary: Some(id),

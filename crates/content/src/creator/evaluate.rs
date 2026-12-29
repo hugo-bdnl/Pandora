@@ -9,6 +9,7 @@ use super::input::{CentreRef, NewBody};
 use super::pose::{PosedBody, pose_new_body};
 use super::scene::system_bodies;
 use super::values::{Laws, defaults, is_creator_body, value_of};
+use super::visitor::VisitorPose;
 use super::{
     Host, Stability, SystemBody, ThroughputInput, assess_stability, equilibrium_temperature_k,
     estimate_years_per_s, exceeds_cohesion_limit, is_moon, warns_slowdown,
@@ -16,6 +17,7 @@ use super::{
 use crate::categories::is_stellar;
 use crate::events::ModifyBody;
 use crate::events::modify;
+use crate::events::spawn;
 
 /// Bornes de la table mesurée de D160 (CRA § 7), K : hors d'elles, l'éclat d'une étoile est extrapolé (TX-14).
 pub const PHOTOMETRY_TABLE_MIN_K: f64 = 2_800.0;
@@ -152,6 +154,46 @@ fn evaluate(body: PosedBody, ctx: &EventContext<'_>, creates: bool) -> Evaluatio
                 .is_some_and(|t| !(PHOTOMETRY_TABLE_MIN_K..=PHOTOMETRY_TABLE_MAX_K).contains(&t)),
         body,
     }
+}
+
+/// Ce que le formulaire d'un visiteur inventé affiche avant validation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VisitorEvaluation {
+    /// L'astre tel que `spawn-body` le créerait, avec les avertissements d'EF-50 d'un astre créé (`stability`,
+    /// `warns_slowdown`, `intruded_systems`).
+    pub evaluation: Evaluation,
+    pub pose: VisitorPose,
+    pub massive: bool,
+}
+
+/// Évalue la charge utile de `spawn-body` d'un visiteur ; `object` est remplacé par un identifiant libre.
+///
+/// # Errors
+/// Le refus même que `spawn-body` opposerait.
+pub fn evaluate_visitor(
+    payload: &serde_json::Value,
+    ctx: &EventContext<'_>,
+) -> Result<VisitorEvaluation, EventError> {
+    let mut with_id = payload.clone();
+    if let Some(fields) = with_id.as_object_mut() {
+        let free = ctx.objects.next_id().0.max(ctx.first_runtime_object_id);
+        fields.insert("object".to_owned(), free.into());
+    }
+    let payload = spawn::parse(&with_id)?;
+    let (object, pose) = spawn::posed_visitor(&payload, ctx)?;
+    let massive = spawn::is_massive(payload.kind, payload.mass_kg);
+    let body = PosedBody {
+        object,
+        state: pose.state,
+        plane: None,
+        centre: None,
+        defaults: Vec::new(),
+    };
+    Ok(VisitorEvaluation {
+        evaluation: evaluate(body, ctx, true),
+        pose,
+        massive,
+    })
 }
 
 /// Évalue un astre à créer. `input.object` est remplacé par un identifiant libre : le formulaire n'a pas à le connaître.

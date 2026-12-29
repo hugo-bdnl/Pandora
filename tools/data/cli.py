@@ -14,6 +14,8 @@
     python tools/data/cli.py stars-dump FICHIER.bin [--limit N] [--hip ID] [--gaia ID] [--check [--manifest stars.json]]
                                                                        texte d'un stars.bin ; --check : empreintes, comptes, CA-63
     python tools/data/cli.py stars-reference [--root .]                crates/data/tests/fixtures/stars-reference.{bin,expected.json}
+    python tools/data/cli.py visitors [--root .] [--offline]           data/visitors/visitors.json (1I, 2I, 3I) et états de
+                                                                       contrôle de crates/world/tests/fixtures/visitors/
     python tools/data/cli.py dump FICHIER.bin [--object ID]            texte d'un <année>.bin (revue)
     python tools/data/cli.py verify [--root .] [--rust]                 règles de l'index, empreintes, manifeste, échantillon sous-ensemble ; --rust : chargeur Rust sur full/
 
@@ -35,6 +37,7 @@ if __package__ in (None, ""):
     from data import ephemeris as ephemeris_mod  # type: ignore[no-redef]
     from data import starformat, tmdataset, tmformat  # type: ignore[no-redef]
     from data import stars as stars_mod  # type: ignore[no-redef]
+    from data import visitors as visitors_mod  # type: ignore[no-redef]
     from data import testmasses as testmasses_mod  # type: ignore[no-redef]
     from data.horizons import Client  # type: ignore[no-redef]
 else:
@@ -43,6 +46,7 @@ else:
     from . import ephemeris as ephemeris_mod
     from . import starformat, tmdataset, tmformat
     from . import stars as stars_mod
+    from . import visitors as visitors_mod
     from . import testmasses as testmasses_mod
     from .horizons import Client
 
@@ -162,6 +166,25 @@ def cmd_testmasses(args: argparse.Namespace) -> int:
         where = tmdataset.FULL_DIR
     print(f"{len(selection.fetched)} masses-tests dans {where}, {client.network_requests} requêtes réseau, "
           f"{len(selection.exclusions)} exclusion(s)")
+    return 0
+
+
+def cmd_visitors(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    cache = Path(args.cache)
+    cache = cache if cache.is_absolute() else root / cache
+    client = Client(cache_dir=cache / "horizons", **({"transport": _offline} if args.offline else {}))
+    by_key = {s["key"]: s["id"] for s in load_sources(root)}
+    try:
+        document, fixture = visitors_mod.build(client, {"horizons": by_key["jpl-horizons"], "sbdb": by_key["jpl-sbdb"]})
+    except visitors_mod.SolutionChangedError as error:
+        print(f"ÉCHEC : {error}", file=sys.stderr)
+        return 1
+    visitors_mod.write(document, root / visitors_mod.DATA_PATH)
+    path = root / visitors_mod.FIXTURE_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(fixture, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{root / visitors_mod.DATA_PATH} et {path} écrits, {client.network_requests} requêtes réseau")
     return 0
 
 
@@ -302,6 +325,9 @@ def main(argv: list[str] | None = None) -> int:
     sr = sub.add_parser("stars-reference")
     sr.add_argument("--root", default=".")
     sr.set_defaults(run=cmd_stars_reference)
+    vis = sub.add_parser("visitors", parents=[common])
+    vis.add_argument("--offline", action="store_true", help="aucune requête réseau : tout vient du cache")
+    vis.set_defaults(run=cmd_visitors, cache=".cache")
     dump = sub.add_parser("dump")
     dump.add_argument("file")
     dump.add_argument("--object", type=int, default=None, help="id d'un seul objet")

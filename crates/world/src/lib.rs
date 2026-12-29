@@ -16,6 +16,7 @@ pub mod solar_systems;
 pub mod time;
 mod time_travel;
 mod view_states;
+pub mod visitors;
 pub mod world;
 mod world_advance;
 mod world_aim;

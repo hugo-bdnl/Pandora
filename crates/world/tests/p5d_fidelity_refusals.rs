@@ -87,27 +87,15 @@ fn c8_every_refusal_is_skipped_with_a_named_reason_and_leaves_the_hash_unchanged
         Fidelity::NBody,
         "world-fidelity-unchanged",
     );
-    // Orbite non liée vers l'analytique : tout l'événement est refusé, depuis un N-corps comme depuis un figé.
+    // Orbite non représentable vers l'analytique : tout l'événement est refusé, depuis un N-corps comme depuis un figé.
     let escaping = |s: &mut Sys| {
+        // Rectiligne et non liée par rapport au primaire : ni ellipse ni hyperbole.
+        let primary = s.bodies[0].state;
         let last = s.bodies.last_mut().expect("masse-test");
-        last.state.velocity_m_per_s = [0.0, 3.0e5, 0.0];
-        last.state.position_m = [3.0e11, 0.0, 0.0];
+        last.state = primary;
+        last.state.position_m[0] += 3.0e11;
+        last.state.velocity_m_per_s[0] += 3.0e5;
     };
-    let nbody_escaping = || {
-        let mut f = fictitious();
-        escaping(&mut f);
-        world_of(
-            &[(&solar_like(), Fidelity::NBody), (&f, Fidelity::NBody)],
-            2,
-        )
-    };
-    assert_refused(
-        "non lié depuis N-corps",
-        &nbody_escaping,
-        1,
-        Fidelity::Analytic,
-        "world-fidelity-unbound-orbit",
-    );
     assert_refused(
         "non lié depuis figé",
         &frozen_fictitious(escaping),
@@ -115,6 +103,16 @@ fn c8_every_refusal_is_skipped_with_a_named_reason_and_leaves_the_hash_unchanged
         Fidelity::Analytic,
         "world-fidelity-unbound-orbit",
     );
+    // Depuis N-corps, une fuite hyperbolique est portée par la région analytique.
+    let mut escapee = fictitious();
+    let last = escapee.bodies.last_mut().expect("masse-test");
+    last.state.velocity_m_per_s = [0.0, 3.0e5, 0.0];
+    last.state.position_m = [3.0e11, 0.0, 0.0];
+    let mut w = world_of(&[(&solar, Fidelity::NBody), (&escapee, Fidelity::NBody)], 2);
+    let e = submit_level(&mut w, 1, Fidelity::Analytic, 2.0e6);
+    w.advance_to(5.0e6).unwrap();
+    assert_eq!(status(&w, e), EventStatus::Applied, "hyperbole acceptée");
+
     // Vers l'analytique sans primaire.
     assert_refused(
         "sans primaire",

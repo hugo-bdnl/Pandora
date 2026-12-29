@@ -1,6 +1,7 @@
 //! Racine des données, ensemble chargé et validé (lot P2). Règle de résolution : § 5 de `workspace-e1.1.md`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use pandora_model::{FileDigest, SourceTable};
 use serde::de::DeserializeOwned;
@@ -12,6 +13,7 @@ use crate::solar_bodies::{self, SystemBarycentre};
 use crate::sources;
 use crate::stars::StarCatalog;
 use crate::subsystem_bodies::{self, SubsystemBodies};
+use crate::visitors::{self, VisitorSet};
 
 /// Fichier dont la présence désigne une racine de données (même marqueur que `app::paths::ROOT_MARKER`).
 pub const ROOT_MARKER: &str = "data/sources.json";
@@ -120,7 +122,22 @@ pub struct DataSet {
     /// d'E1.1, qui ne lit pas ce fichier.
     pub subsystems: Option<SubsystemBodies>,
     pub stars: StarCatalog,
+    /// Visiteurs interstellaires réels ; `None` : absents du vrai ciel de ce jeu (voir [`DataSet::with_visitors`]).
+    pub visitors: Option<Arc<VisitorSet>>,
     pub digests: Vec<FileDigest>,
+}
+
+impl DataSet {
+    /// Le même jeu avec les visiteurs interstellaires réels (EF-38) : le produit les demande, les scènes d'avant
+    /// E2.2a restent celles d'avant, au bit près. L'empreinte du fichier n'entre pas dans `digests` : une partie
+    /// d'avant ce lot se charge sans avertissement ; un monde construit avec eux l'ajoute à ses propres empreintes.
+    ///
+    /// # Errors
+    /// Fichier des visiteurs absent ou invalide.
+    pub fn with_visitors(self, root: &DataRoot) -> Result<Self, DataError> {
+        let visitors = Some(visitors::load_visitors(root, &self.sources)?);
+        Ok(Self { visitors, ..self })
+    }
 }
 
 /// Charge et valide la table des sources, les 14 corps d'E1.1 (`bodies.json`) et les données d'E1.2 (`subsystems.json`),
@@ -139,6 +156,7 @@ pub fn load(root: &DataRoot) -> Result<DataSet, DataError> {
         systems,
         subsystems: Some(subsystems),
         stars: StarCatalog::default(),
+        visitors: None,
         digests: vec![sources_digest, bodies_digest, subsystems_digest],
     })
 }
@@ -156,6 +174,7 @@ pub fn load_e11_scene(root: &DataRoot) -> Result<DataSet, DataError> {
         systems: Vec::new(),
         subsystems: None,
         stars: StarCatalog::default(),
+        visitors: None,
         digests: vec![sources_digest, bodies_digest],
     })
 }

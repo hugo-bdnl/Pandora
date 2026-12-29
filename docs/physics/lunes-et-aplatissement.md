@@ -771,7 +771,7 @@ Règle 2 d'ADR-0013 précisée (ADR-0029 § 1) : le primaire d'un membre est sa 
   interactions mutuelles (comme P7).
 - Limites (à afficher « non modélisé ») : ni J2 ni marée solaire ni 1PN. Pour les Galiléennes réelles, la conique est fausse
   d'environ `3/2 J2 (R/a)²` en moyen mouvement : `6 × 10⁻⁴` pour Io, ~600 km par jour (estimation) : **le système solaire réel reste
-  en N-corps** ; le niveau `Analytic` sert aux systèmes lointains ou fictifs. Orbite non liée : refusée comme en P7.
+  en N-corps** ; le niveau `Analytic` sert aux systèmes lointains ou fictifs. Orbite non liée d'une lune ou du barycentre `B` : refusée.
 - Tolérance : `TOL-73`.
 
 ## 9. Précision : cible D103 traduite en km

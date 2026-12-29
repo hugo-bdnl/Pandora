@@ -128,7 +128,19 @@ pub use replay::ReplayBudget;
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
 pub(crate) use subsystems::cluster_dissolves;
 
-pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION, VERSION_BEFORE_4B};
+pub(crate) use codec::{
+    CODEC, VERSION as CODEC_VERSION, VERSION_BEFORE_4B, VERSION_WITH_NON_GRAVITY,
+};
+
+/// Décode un `NBodySnapshot<Ias15>` de la version 4 : la version 3, puis les forces des visiteurs.
+pub(crate) fn decode_snapshot_with_non_gravity(
+    r: &mut pandora_sim::codec::ByteReader<'_>,
+    budget: &Arc<ReplayBudget>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    let mut snapshot = NBodySnapshot::<pandora_sim::Ias15>::decode_ias15(r, budget)?;
+    snapshot.decode_non_gravity(r)?;
+    Ok(Box::new(snapshot))
+}
 
 /// Décode un `NBodySnapshot<Ias15>` (codec "nbody-ias15", version déjà contrôlée par l'appelant).
 pub(crate) fn decode_snapshot(
@@ -340,7 +352,21 @@ impl<I: Integrator> NBodyRegion<I> {
             None => None,
         };
         let set = TestMassSet::from_states(&positions, &velocities).map_err(sim)?;
-        let propagator = TestMassPropagator::new(set, config).map_err(sim)?;
+        let mut propagator = TestMassPropagator::new(set, config).map_err(sim)?;
+        // Avant la propagation de l'ancre à T0 : la force agit dès le départ.
+        if build.non_gravity.len() > pandora_sim::testmass::MAX_NON_GRAVITY_FORCES {
+            return Err(invalid(
+                "région N-corps : trop de forces non gravitationnelles",
+            ));
+        }
+        for (id, force) in &build.non_gravity {
+            let index = build.bodies.iter().position(|b| b.id == *id);
+            if let Some(&Local::TestMass(j)) = index.and_then(|i| locals.get(i)) {
+                propagator
+                    .set_particle_non_gravity(j, Some(*force))
+                    .map_err(sim)?;
+            }
+        }
         let mut resume = VecDeque::new();
         resume.push_back((integrator.time_tdb_s(), integrator.snapshot()));
         let mut region = Self {
@@ -782,6 +808,17 @@ where
         props: pandora_sim::testmass::TestMassProps,
     ) -> Result<(), WorldError> {
         self.set_props(local, props)
+    }
+
+    fn non_gravity_scale(&self, local: usize) -> Option<f64> {
+        let Some(&Local::TestMass(j)) = self.locals.get(local) else {
+            return None;
+        };
+        self.propagator.particle_non_gravity(j).map(|ng| ng.scale)
+    }
+
+    fn set_non_gravity_scale(&mut self, scale: f64) -> Result<(), WorldError> {
+        self.rescale_non_gravity(scale)
     }
 
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError> {

@@ -14,6 +14,7 @@ pub mod blocks;
 pub mod contact;
 pub mod dt_max;
 pub mod encounter;
+pub mod nongrav;
 mod pair_cap;
 pub mod particle;
 pub mod pb;
@@ -33,6 +34,7 @@ pub use dt_max::{
     COMPANION_COST_PERIHELION_M, COMPANION_MIN_GM_M3_PER_S2, is_test_mass_dt_max_s,
     test_mass_dt_max_s,
 };
+pub use nongrav::{MAX_ABS_DT_D, MAX_NON_GRAVITY_FORCES, NonGravLaw, NonGravity};
 pub use particle::{ParticleState, ShardStats};
 pub use pb::{
     MAX_PB_BODIES, MemberOrbit, PbConfig, PbSystem, quadrupole_acceleration_delta,

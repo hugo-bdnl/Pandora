@@ -89,6 +89,7 @@ fn build(n: usize, m: usize, around_host: bool, host_gm: f64, orbit_m: f64) -> R
         ));
     }
     RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Default::default(),
         zonal: None,
         systems: None,

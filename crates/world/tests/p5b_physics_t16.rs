@@ -87,6 +87,7 @@ fn fresh_from(
         });
     }
     let build = RegionBuild {
+        non_gravity: Vec::new(),
         flat_planets: Default::default(),
         zonal: None,
         systems: None,

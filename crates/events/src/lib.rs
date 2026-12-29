@@ -11,6 +11,7 @@ pub mod report;
 pub mod scheduler;
 pub mod system;
 pub mod tidal;
+pub mod visitor;
 
 pub use aim::AimQuery;
 pub use change::{Change, EventOutcome, MAX_CREATED_REGIONS};
@@ -30,3 +31,4 @@ pub use tidal::{
     ADVANCED_PROPERTY, DEBRIS_PROPERTY, OFF_MODEL_PROPERTY, REMNANT_PROPERTY, TidalAction,
     TidalPolicy,
 };
+pub use visitor::is_real_visitor;

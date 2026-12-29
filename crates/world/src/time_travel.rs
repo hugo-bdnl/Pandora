@@ -441,10 +441,13 @@ impl World {
                 "saut de date : le monde n'a pas de région du système solaire",
             ));
         }
+        // Les visiteurs réels se reconstruisent du jeu de données, sans index de masses-tests.
         let has_test_masses = self.store.iter().any(|o| {
-            self.categories
-                .get(&o.category)
-                .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
+            !(ds.visitors.is_some() && pandora_events::is_real_visitor(o))
+                && self
+                    .categories
+                    .get(&o.category)
+                    .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
         });
         if has_test_masses && self.test_mass_index.is_none() {
             return Err(WorldError::JumpWithTestMasses);

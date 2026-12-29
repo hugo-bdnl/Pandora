@@ -129,6 +129,8 @@ impl World {
                 o.region == SOLAR_SYSTEM_REGION
                     && o.id.0 < FIRST_RUNTIME_OBJECT_ID
                     && !modified(o)
+                    // Un visiteur reste calculé avec sa force, quelle que soit la durée (§ 3.1).
+                    && !pandora_events::is_real_visitor(o)
                     && self
                         .categories
                         .get(&o.category)

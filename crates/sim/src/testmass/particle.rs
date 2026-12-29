@@ -31,6 +31,7 @@ use super::contact::{
     Candidate, ParticleContact, ParticleTidalEntry, TestMassProps, detect_in_substep,
     detect_tidal_entries, freeze, freeze_in_place, scan_encounters,
 };
+use super::nongrav::NonGravity;
 use super::pair_cap::PairCaps;
 use super::pb::{PbConfig, fill_node, fill_poles, force_with_members, weights};
 use super::ring::{PolynomialRing, eval_body_position_q, eval_body_q, eval_positions_q};
@@ -71,6 +72,9 @@ pub struct ParticleState {
     /// Entrées sous la limite de Roche du bloc courant (lot P6e1), dans l'état de reprise : lecture seule pour la
     /// trajectoire, jamais lues par l'intégration.
     pub tidal_entries: Vec<ParticleTidalEntry>,
+    /// Force non gravitationnelle d'un visiteur réel (§ 3.1) ; `None` : gravité seule, bits d'avant.
+    /// En boîte : 8 octets par particule au lieu de 88 dans les 10⁴ masses-tests de chaque snapshot (CA-96).
+    pub ng: Option<Box<NonGravity>>,
 }
 
 impl ParticleState {
@@ -94,6 +98,7 @@ impl ParticleState {
             props,
             contact: None,
             tidal_entries: Vec::new(),
+            ng: None,
         }
     }
 
@@ -289,7 +294,7 @@ fn fill_table(
                 table.pos[base..base + 3].copy_from_slice(&p);
             }
         }
-        if let (true, Some(primary)) = (ctx.solar_1pn, ctx.primary) {
+        if let Some(primary) = ctx.primary {
             table.primary_vel[n] = eval_body_q(entry, h, primary).1;
         }
         fill_node(ctx, table, n, t_node)?;
@@ -309,9 +314,22 @@ fn force(
     n: usize,
     x: [f64; 3],
     v: [f64; 3],
+    ng: Option<NonGravity>,
     stats: &mut ShardStats,
 ) -> [f64; 3] {
     let mut a = force_base(ctx, table, n, x, v, stats);
+    if let (Some(ng), Some(primary)) = (ng, ctx.primary) {
+        let at = (n * ctx.gm_m3_per_s2.len() + primary) * 3;
+        let (o, ov) = (&table.pos[at..at + 3], table.primary_vel[n]);
+        let extra = ng.acceleration_m_per_s2(
+            [x[0] - o[0], x[1] - o[1], x[2] - o[2]],
+            [v[0] - ov[0], v[1] - ov[1], v[2] - ov[2]],
+            ctx.gm_m3_per_s2[primary],
+        );
+        for c in 0..3 {
+            a[c] += extra[c];
+        }
+    }
     for point in ctx.residual_points {
         let bodies = ctx.gm_m3_per_s2.len();
         let base = n * bodies * 3;
@@ -501,7 +519,7 @@ fn try_step(
     record_out: &mut [f64; RECORD_STRIDE],
     stats: &mut ShardStats,
 ) -> Result<Attempt, SimError> {
-    let a0 = force(ctx, table, 0, p.x, p.v, stats);
+    let a0 = force(ctx, table, 0, p.x, p.v, p.ng.as_deref().copied(), stats);
     let mut b = [0.0_f64; 21];
     let mut e = [0.0_f64; 21];
     let mut g = [0.0_f64; 21];
@@ -669,7 +687,7 @@ fn iterate(
             vn[c] = p.v[c] + dth * v_series;
             xn[c] = p.x[c] + dth * (p.v[c] + dth * x_series);
         }
-        let acc = force(ctx, table, n, xn, vn, stats);
+        let acc = force(ctx, table, n, xn, vn, p.ng.as_deref().copied(), stats);
         let h_inv = H_INV[n];
         for c in 0..3 {
             let mut t = (acc[c] - a0[c]) * h_inv;

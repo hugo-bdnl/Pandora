@@ -312,8 +312,14 @@ where
     }
 
     fn codec(&self) -> Option<(&'static str, u32)> {
-        self.as_ias15()
-            .map(|_| (super::codec::CODEC, super::codec::VERSION))
+        self.as_ias15().map(|s| {
+            let version = if s.test_masses.non_gravity().is_empty() {
+                super::codec::VERSION
+            } else {
+                super::codec::VERSION_WITH_NON_GRAVITY
+            };
+            (super::codec::CODEC, version)
+        })
     }
 
     fn check_writable(&self) -> Result<(), WorldError> {
@@ -337,6 +343,7 @@ where
     fn encode(&self, out: &mut Vec<u8>) {
         if let Some(snapshot) = self.as_ias15() {
             snapshot.encode_ias15(out);
+            snapshot.encode_non_gravity(out);
         }
     }
 }
