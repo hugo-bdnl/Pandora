@@ -10,6 +10,11 @@ use crate::envelope::EventKind;
 pub const DEBRIS_PROPERTY: &str = "debris";
 /// Grandeur (1) portée par un amas né d'un événement « hors modèle » (EF-59).
 pub const OFF_MODEL_PROPERTY: &str = "off_model";
+/// Marque d'une explosion que le modèle prévoit, mais plus tard (« avancée par vous », EF-59), sur le reste.
+pub const ADVANCED_PROPERTY: &str = "advanced_by_user";
+/// Marque d'un reste de supernova : le noyau, qui ne nomme aucune catégorie, n'y applique pas les avertissements des
+/// corps ordinaires.
+pub const REMNANT_PROPERTY: &str = "remnant";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TidalAction {

@@ -26,28 +26,39 @@
 //! `apply` est pur (ADR-0005) : il ne lit que la charge utile et le contexte (états à `t_e`, repère local de la région).
 
 use pandora_events::{
-    BodyFate, Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
-    SystemMarks,
+    ADVANCED_PROPERTY, BodyFate, Change, EventContext, EventError, EventKind, EventOutcome,
+    EventType, OFF_MODEL_PROPERTY, REMNANT_PROPERTY, Remnant, Report, SystemMarks,
 };
 use pandora_model::{
-    DerivedInput, DynamicsRole, ModelError, ModelId, Object, ObjectId, PropertyKey, Provenance,
-    Quantity, QuantityRef, StateVector, Unit, keys,
+    Category, DerivedInput, DynamicsRole, MessageKey, ModelError, ModelId, Object, ObjectId,
+    PropertyKey, Provenance, Quantity, QuantityRef, StateVector, Unit, keys,
 };
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G;
+use pandora_sim::constants::SPEED_OF_LIGHT_M_PER_S;
 use pandora_sim::det_math;
 use serde::{Deserialize, Serialize};
 
 use super::mass_laws;
 use crate::bounds;
 use crate::categories::star::STAR_ID;
+use crate::categories::{BlackHole, is_remnant};
 use crate::creator::is_creator_body;
 use crate::creator::values::{Update, recompute};
+use crate::end_of_life::{MAX_NEUTRON_STAR_SOLAR, Nature, remnant};
 use crate::impact::report::{ImpactInputs, impact_mass_m3_per_s2, impact_report};
+use crate::stellar;
 
 /// `EventKind` du type.
 pub const KIND: &str = "impact";
 /// Version du schéma de la charge utile.
 pub const SCHEMA_VERSION: u32 = 1;
+/// Mention d'une fusion de deux étoiles ordinaires (TX-53).
+pub const STAR_MERGER_MENTION: &str = "event-warning-star-merger";
+/// Mention d'une fusion avec un reste (TX-66, EVA § 1.9).
+pub const REMNANT_MERGER_MENTION: &str = "event-warning-remnant-merger";
+const PN_OUT_OF_DOMAIN_MENTION: &str = "event-warning-1pn-out-of-domain";
+/// `v²/c²` au-delà duquel le 1PN est hors domaine (EVA § 1.9).
+const PN_DOMAIN_MAX_V2_OVER_C2: f64 = 1.0e-3;
 /// Modèle des provenances des grandeurs écrites par la fusion (ADR-0012).
 const MODEL_MERGE: &str = "impact-perfect-merge";
 
@@ -188,6 +199,80 @@ fn set_if_changed(
     })
 }
 
+/// Les seuls changements qui changent un bit.
+fn changed_only(object: &Object, changes: Vec<Change>) -> Vec<Change> {
+    changes
+        .into_iter()
+        .filter(|c| match c {
+            Change::SetProperty { key, quantity, .. } => property(object, &key.0)
+                .is_none_or(|q| q.value_si.to_bits() != quantity.value_si.to_bits()),
+            _ => true,
+        })
+        .collect()
+}
+
+fn involves_remnant(t: &Object, p: &Object) -> bool {
+    is_remnant(&t.category) || is_remnant(&p.category)
+}
+
+/// Nature du corps fusionné (EVA § 1.9), lue sur les DEUX corps ; `None` : aucun des deux n'est un reste.
+fn remnant_nature(t: &Object, p: &Object, mu: f64) -> Option<Nature> {
+    if !involves_remnant(t, p) {
+        return None;
+    }
+    let black_hole = BlackHole.id();
+    let black = t.category == black_hole
+        || p.category == black_hole
+        || stellar::to_solar_masses(mu) > MAX_NEUTRON_STAR_SOLAR;
+    Some(if black {
+        Nature::BlackHole
+    } else {
+        Nature::NeutronStar
+    })
+}
+
+/// Catégorie, rayon, température et luminosité du reste à la masse totale, puis la propriété de reste et les marques
+/// d'explosion du reste absorbé. `None` : hors bornes (absorption).
+fn remnant_changes(
+    ctx: &EventContext<'_>,
+    t: &Object,
+    p: &Object,
+    nature: Nature,
+    mu: f64,
+) -> Option<Vec<Change>> {
+    let mut out = changed_only(t, remnant::changes(t, nature, mu, false).ok()?);
+    let mut put = |key: &str, quantity: Quantity| {
+        if property(t, key).is_none() {
+            out.push(Change::SetProperty {
+                id: t.id,
+                key: PropertyKey::new(key),
+                quantity,
+            });
+        }
+    };
+    put(
+        REMNANT_PROPERTY,
+        Quantity {
+            value_si: 1.0,
+            unit: Unit::Dimensionless,
+            provenance: Provenance::Created { event: ctx.event },
+        },
+    );
+    if is_remnant(&p.category) {
+        for key in [OFF_MODEL_PROPERTY, ADVANCED_PROPERTY] {
+            if let Some(mark) = property(p, key) {
+                put(key, mark.clone());
+            }
+        }
+    }
+    Some(out)
+}
+
+fn speed_squared(a: &StateVector, b: &StateVector) -> f64 {
+    let d: [f64; 3] = std::array::from_fn(|k| a.velocity_m_per_s[k] - b.velocity_m_per_s[k]);
+    d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+}
+
 /// Rayon du survivant après la fusion (règle de la cible) ; `Ok(None)` : résultat hors bornes (absorption).
 fn radius_changes(
     ctx: &EventContext<'_>,
@@ -195,6 +280,10 @@ fn radius_changes(
     p: &Party<'_>,
     mu: f64,
 ) -> Result<Option<Vec<Change>>, EventError> {
+    // EVA § 1.9 : avec un reste, le corps fusionné est un reste, quel que soit le survivant.
+    if let Some(nature) = remnant_nature(t.object, p.object, mu) {
+        return Ok(remnant_changes(ctx, t.object, p.object, nature, mu));
+    }
     // G-11 : le survivant créé garde sa composition et ses valeurs déverrouillées ; les autres suivent sa nouvelle masse.
     if is_creator_body(t.object) {
         let update = Update {
@@ -208,16 +297,7 @@ fn radius_changes(
         let Ok(changes) = derived else {
             return Ok(None);
         };
-        return Ok(Some(
-            changes
-                .into_iter()
-                .filter(|c| match c {
-                    Change::SetProperty { key, quantity, .. } => property(t.object, &key.0)
-                        .is_none_or(|q| q.value_si.to_bits() != quantity.value_si.to_bits()),
-                    _ => true,
-                })
-                .collect(),
-        ));
+        return Ok(Some(changed_only(t.object, changes)));
     }
     let Some(r_t) = property(t.object, keys::RADIUS).map(|q| q.value_si) else {
         return Ok(Some(Vec::new()));
@@ -266,7 +346,8 @@ fn merge_changes(
             p.state.velocity_m_per_s,
         ),
     };
-    if bounds::check_state(&state).is_err() {
+    // Position calculée, non saisie : seule la vitesse est bornée (EF-25, la masse absorbée est gardée).
+    if bounds::check_velocity(&state.velocity_m_per_s).is_err() {
         return Ok(None);
     }
     let Some(radius) = radius_changes(ctx, t, p, mu)? else {
@@ -290,6 +371,23 @@ fn merge_changes(
     }
     changes.push(Change::RemoveObject { id: p.object.id });
     Ok(Some(changes))
+}
+
+/// Le survivant qui devient un reste d'une autre nature par cette fusion.
+fn new_remnant(ctx: &EventContext<'_>, payload: &Payload) -> Option<(ObjectId, BodyFate)> {
+    let t = party(ctx, payload.target).ok()?;
+    let p = party(ctx, payload.projectile).ok()?;
+    let changes = merge_changes(ctx, &t, &p, t.mu?, p.mu?).ok()??;
+    let category = changes.iter().find_map(|c| match c {
+        Change::SetCategory { category, .. } => Some(category),
+        _ => None,
+    })?;
+    let remnant = if *category == BlackHole.id() {
+        Remnant::BlackHole
+    } else {
+        Remnant::NeutronStar
+    };
+    Some((t.object.id, BodyFate::Remnant(remnant)))
 }
 
 fn absorb(p: &Party<'_>) -> Vec<Change> {
@@ -326,7 +424,7 @@ impl EventType for Impact {
                 "les deux corps d'un impact sont dans la même région",
             ));
         }
-        let report: Report = impact_report(&ImpactInputs {
+        let mut report: Report = impact_report(&ImpactInputs {
             survivor: survivor.object,
             absorbed: absorbed.object,
             survivor_state: survivor.state,
@@ -342,20 +440,46 @@ impl EventType for Impact {
             (Some(mu_t), Some(mu_p)) => merge_changes(ctx, &survivor, &absorbed, mu_t, mu_p)?,
             _ => None,
         };
+        // Deux étoiles ordinaires : pas d'explosion (EVA § 1.1, TX-53).
+        if merged.is_some()
+            && [&survivor, &absorbed]
+                .iter()
+                .all(|b| b.object.category.0 == STAR_ID)
+        {
+            report
+                .warnings
+                .push(MessageKey::from_static(STAR_MERGER_MENTION));
+        }
+        if involves_remnant(survivor.object, absorbed.object) {
+            // La mention parle de la matière d'une étoile : une planète qui tombe sur un reste n'en porte pas.
+            let stellar = |o: &Object| o.category.0 == STAR_ID || is_remnant(&o.category);
+            if merged.is_some() && stellar(survivor.object) && stellar(absorbed.object) {
+                report
+                    .warnings
+                    .push(MessageKey::from_static(REMNANT_MERGER_MENTION));
+            }
+            let limit = PN_DOMAIN_MAX_V2_OVER_C2 * SPEED_OF_LIGHT_M_PER_S * SPEED_OF_LIGHT_M_PER_S;
+            if speed_squared(&survivor.state, &absorbed.state) > limit {
+                report
+                    .warnings
+                    .push(MessageKey::from_static(PN_OUT_OF_DOMAIN_MENTION));
+            }
+        }
         Ok(EventOutcome {
             changes: merged.unwrap_or_else(|| absorb(&absorbed)),
             report: Some(report),
         })
     }
 
-    /// Le projectile est l'astre absorbé, avec ou sans transfert (EF-66, verdict « absorbé »).
-    fn system_marks(&self, payload: &serde_json::Value, _ctx: &EventContext<'_>) -> SystemMarks {
-        SystemMarks {
-            cause: None,
-            fates: parse(payload)
-                .map(|p| vec![(ObjectId(p.projectile), BodyFate::Absorbed)])
-                .unwrap_or_default(),
-        }
+    /// Le projectile est l'astre absorbé, avec ou sans transfert (EF-66, verdict « absorbé ») ; le survivant qui
+    /// change de nature au contact d'un reste est marqué reste (EVA § 1.9).
+    fn system_marks(&self, payload: &serde_json::Value, ctx: &EventContext<'_>) -> SystemMarks {
+        let Ok(p) = parse(payload) else {
+            return SystemMarks::default();
+        };
+        let mut fates = vec![(ObjectId(p.projectile), BodyFate::Absorbed)];
+        fates.extend(new_remnant(ctx, &p));
+        SystemMarks { cause: None, fates }
     }
 
     fn created_object_ids(&self, _payload: &serde_json::Value) -> Vec<u64> {

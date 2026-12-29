@@ -2,9 +2,11 @@
 
 pub mod appearance;
 pub mod asteroid;
+pub mod black_hole;
 pub mod debris_cluster;
 pub mod dwarf_planet;
 pub mod moon;
+pub mod neutron_star;
 pub mod planet;
 pub mod star;
 pub mod test_mass;
@@ -14,12 +16,24 @@ use std::sync::OnceLock;
 use pandora_model::{Object, PropertyKey, PropertySpec, RenderHint, Unit, keys};
 
 pub use asteroid::Asteroid;
+pub use black_hole::BlackHole;
 pub use debris_cluster::DebrisCluster;
 pub use dwarf_planet::DwarfPlanet;
 pub use moon::Moon;
+pub use neutron_star::NeutronStar;
 pub use planet::Planet;
 pub use star::Star;
 pub use test_mass::TestMass;
+
+/// Reste d'une supernova : étoile à neutrons ou trou noir.
+pub fn is_remnant(category: &pandora_model::CategoryId) -> bool {
+    category.0 == neutron_star::NEUTRON_STAR_ID || category.0 == black_hole::BLACK_HOLE_ID
+}
+
+/// Étoile ou reste : ce à quoi les planètes sont liées (rapport de système).
+pub fn is_stellar(category: &pandora_model::CategoryId) -> bool {
+    category.0 == star::STAR_ID || is_remnant(category)
+}
 
 /// Grandeurs des catégories à corps massif (étoile, planète, lune, planète naine, astéroïde) : le GM est obligatoire (il
 /// fait la gravité, EF-02), tout le reste est facultatif (un objet d'E1.2 reste valide). Bornes de [`crate::bounds`] : GM

@@ -5,13 +5,14 @@
 //! Lecture seule : états lus dans les polynômes, aucun pas coupé, ni état ni hachage modifiés. Rien n'entre dans la
 //! partie enregistrée : après rechargement, les rapports d'avant sont absents.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_events::{
     BodyFate, Change, Report, SYSTEM_REPORT_TITLE, SystemCause, SystemComparison, SystemMarks,
     SystemReport, SystemReporter, SystemSnapshot,
 };
-use pandora_model::{EventId, MessageKey, ObjectId};
+use pandora_model::{EventId, MessageKey, ObjectId, PropertyKey};
 
 use crate::event_status::EventStatus;
 use crate::world::World;
@@ -28,6 +29,21 @@ pub(crate) struct Watch {
 impl World {
     pub(crate) fn is_suspended(&self) -> bool {
         self.suspension.is_some()
+    }
+
+    /// Indices, dans l'état massif de la région `rank`, des objets qui portent la grandeur `key`.
+    pub(crate) fn marked_indices(&self, rank: usize, key: &str) -> BTreeSet<usize> {
+        let key = PropertyKey::new(key);
+        self.store
+            .iter()
+            .filter(|o| o.properties.contains_key(&key))
+            .filter_map(|o| {
+                let &(r, local) = self.index.get(&o.id)?;
+                (r == rank)
+                    .then(|| self.engines[r].propagator.massive_index(local))
+                    .flatten()
+            })
+            .collect()
     }
 
     fn system_reporter(&self) -> Option<Arc<dyn SystemReporter>> {
@@ -149,4 +165,28 @@ impl World {
             categories: &self.categories,
         }))
     }
+}
+
+/// Ajoute les avertissements au rapport de l'événement (en crée un s'il n'y en a pas).
+pub(crate) fn merge_warnings(
+    report: Option<Report>,
+    warnings: Vec<&'static str>,
+) -> Option<Report> {
+    if warnings.is_empty() {
+        return report;
+    }
+    let mut report = report.unwrap_or_else(|| Report {
+        title: MessageKey::from_static("event-report-massive"),
+        items: Vec::new(),
+        warnings: Vec::new(),
+        system: None,
+    });
+    // La fusion avec un reste a pu dire « 1PN hors domaine » : pas de doublon.
+    report
+        .warnings
+        .retain(|k| !warnings.iter().any(|w| k.0 == *w));
+    report
+        .warnings
+        .extend(warnings.into_iter().map(MessageKey::from_static));
+    Some(report)
 }

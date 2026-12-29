@@ -49,18 +49,21 @@ use std::collections::BTreeSet;
 
 use super::mass_laws::{self, RadiusLaw};
 use super::modify_creator::creator_changes;
+use super::supernova::check_dynamics;
 use crate::bounds;
+use crate::categories::is_remnant;
 use crate::creator::isolated::isolated_warnings;
 use crate::creator::{
     CentreRef, OrbitInput, PLANET_LINKED_KEYS, ReferencePlane, STAR_LINKED_KEYS, TiltFrame,
     check_elements, is_creator_body,
 };
+use crate::end_of_life::remnant;
 use pandora_events::{
     Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
 };
 use pandora_model::{
-    Composition, DynamicsRole, MessageKey, ModelError, ObjectId, Original, PropertyKey, Provenance,
-    Quantity, StateVector, Unit, keys,
+    Composition, DynamicsRole, MessageKey, ModelError, Object, ObjectId, Original, PropertyKey,
+    Provenance, Quantity, StateVector, Unit, keys,
 };
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use serde::{Deserialize, Serialize};
@@ -323,6 +326,25 @@ impl EventType for ModifyBody {
         Ok(())
     }
 
+    /// À la saisie seulement : une étoile à neutrons portée au-delà de 2,5 M☉ devient un trou noir, ce que seule la
+    /// simulation N-corps sait appliquer.
+    fn complete(
+        &self,
+        payload: serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<serde_json::Value, EventError> {
+        let p = parse(&payload)?;
+        if let Some(object) = ctx.objects.get(ObjectId(p.object))
+            && is_remnant(&object.category)
+        {
+            for prop in p.properties.iter().filter(|q| is_mass_key(&q.key)) {
+                let (_, gm, _) = massive_property(prop)?;
+                check_collapse(ctx, object, gm)?;
+            }
+        }
+        Ok(payload)
+    }
+
     fn apply(
         &self,
         payload: &serde_json::Value,
@@ -397,6 +419,7 @@ impl EventType for ModifyBody {
         }
         // Lot P5c : ce que le changement de masse entraîne, dans le même événement atomique.
         if let Some(gm) = new_gm {
+            check_collapse(ctx, object, gm)?;
             changes.extend(mass_laws::derived_changes(
                 object,
                 gm,
@@ -426,6 +449,15 @@ impl EventType for ModifyBody {
             })
         }
     }
+}
+
+/// Refus d'un changement de nature (étoile à neutrons vers trou noir) hors N-corps.
+fn check_collapse(ctx: &EventContext<'_>, object: &Object, gm: f64) -> Result<(), EventError> {
+    let becomes = remnant::nature_after(object, gm).map(remnant::category_of);
+    if becomes.is_some_and(|category| category != object.category) {
+        check_dynamics(ctx, object)?;
+    }
+    Ok(())
 }
 
 /// Rapport d'une modification qui alourdit un système isolé au-delà de son minimum (TX-13) ; `None` sinon.

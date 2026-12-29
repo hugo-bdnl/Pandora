@@ -56,3 +56,4 @@
 - [E2.2a system report](project_e22a_system_report.md) — 2026-12-28 star group tree by smallest a, lone star, no star left, Bond albedo table + source traps
 - [E2.2a hosts near a pair](project_e22a_hosts_pair_moons.md) — 2026-12-28 Hill compared for bodies and pairs, hostless Hill, J1-J5, game start = 2026-01-01 TDB, L1 limit open
 - [E2.2a disruption review](project_e22a_disruption_review.md) — 2026-12-28 members = ΔJ_n only (J2 kept), ΔJ_n false at a_fluide (Titan 53 %), Pluto R >= 500 km, star text
+- [E2.2a supernova review](project_e22a_supernova_review.md) — 2026-12-29 A4a matches EVA 1; remnant contact rule 1.9, survivor = primary first trap, region missing in record

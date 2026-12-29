@@ -34,6 +34,11 @@ pub enum MassiveEdit {
     SetRadius { local: usize, radius_m: f64 },
     /// Nouvel état, repère local de la région.
     SetState { local: usize, state: StateVector },
+    /// Vitesse augmentée de `velocity_change_m_per_s`, position inchangée ; corps massif du bloc seulement.
+    Kick {
+        local: usize,
+        velocity_change_m_per_s: [f64; 3],
+    },
     /// Retrait du corps, sans redistribution ni recentrage.
     Remove { local: usize },
     /// Le corps devient un point massif sans aplatissement ni figure (amas de débris, EVA § 2.4). GM, rayon et état ne
@@ -126,7 +131,7 @@ pub struct ContactResolution {
 /// Ce que l'application d'un événement massif apprend à l'appelant (le monde met à jour magasin, `locals`, index).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MassiveApplied {
-    /// `(indice local, état exact à t_e avant le changement)` pour chaque `SetState`, dans l'ordre des changements.
+    /// `(indice local, état exact à t_e avant le changement)` pour chaque `SetState` dans l'ordre des changements, puis pour chaque `Kick`.
     pub previous_states: Vec<(usize, StateVector)>,
     /// Indices locaux retirés, croissants.
     pub removed_locals: Vec<usize>,

@@ -74,6 +74,10 @@ impl StateLookup for WorldStates<'_> {
             .map(|(_, state)| state)
     }
 
+    fn epoch_of_states(&self) -> Option<f64> {
+        Some(self.t_tdb_s)
+    }
+
     fn pole_radec_rad(&self, id: ObjectId) -> Option<(f64, f64)> {
         let horizons_id = self.world.store.get(id)?.horizons_id.as_deref()?;
         let pole = self.world.orientations.get(horizons_id)?;
@@ -293,6 +297,16 @@ impl World {
         if next_free > first_free {
             check_identifier("object-id", next_free - 1).map_err(WorldError::Scenario)?;
         }
+        let payload = {
+            let states = WorldStates {
+                world: self,
+                t_tdb_s: self.time_tdb_s,
+            };
+            let ctx = self.event_context(id, epoch_tdb_s, &states);
+            event_type
+                .complete(payload, &ctx)
+                .map_err(WorldError::Event)?
+        };
         {
             let states = WorldStates {
                 world: self,
@@ -855,6 +869,11 @@ impl World {
                 self.invalidate_read_plan();
                 // Rayon ou masse d'une masse-test : copie vers la détection de contact (C4 du plan P6).
                 self.sync_contact_props_of(*id)?;
+            }
+            Change::Kick { .. } => {
+                return Err(invalid(
+                    "Kick : corps massif d'une région N-corps seulement",
+                ));
             }
             Change::SetCategory { .. } => {
                 return Err(invalid(

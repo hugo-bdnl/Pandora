@@ -8,7 +8,7 @@ use pandora_model::{
     CategoryRegistry, DynamicsRole, Object, ObjectId, PropertyKey, RegionId, StateVector, keys,
 };
 
-use crate::categories::star::STAR_ID;
+use crate::categories::is_stellar;
 use crate::creator::{Host, SystemBody, hosts};
 
 /// Profondeur maximale d'une chaîne lune, planète, étoile (garde contre un cycle d'hôtes).
@@ -74,7 +74,7 @@ impl<'a> Side<'a> {
                 snapshot
                     .objects
                     .get(massive[i].id)
-                    .is_some_and(|o| o.category.0 == STAR_ID)
+                    .is_some_and(|o| is_stellar(&o.category))
             })
             .collect();
         let hosts = hosts(&massive);

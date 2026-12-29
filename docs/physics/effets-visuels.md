@@ -237,7 +237,8 @@ Règle : hauteur `v²/(2g)` avec `v` = 12,2 km/s (3 000 km sur Jupiter, montée 
 
 ## 7. Données à enregistrer avec l'événement
 
-Après le rechargement d'une partie, l'état d'avant `t_e` n'existe plus : ce qui en dépend est écrit **à l'application** de l'événement, en SI, `f64`, ICRF barycentrique, et jamais recalculé à la lecture.
+Après le rechargement d'une partie, l'état d'avant `t_e` n'existe plus : ce qui en dépend est écrit **à l'application** de l'événement, en SI, `f64`, axes ICRF, et jamais recalculé à la lecture.
+Origine : celle de la **région** de l'astre (barycentre du système solaire, ou origine fixe d'un système isolé), jamais une position universelle : à 9 × 10⁴ au, un `f64` ne garderait que 2 m.
 
 **Supernova (lot A4a)** — en plus de l'instant, de l'étoile, de l'impulsion et des marques, déjà prévus
 
@@ -246,6 +247,7 @@ Après le rechargement d'une partie, l'état d'avant `t_e` n'existe plus : ce qu
 | `μ` de l'étoile juste avant | m³/s² | Masse avant : texte, contrôle du bilan |
 | `μ` éjecté (`M_ej GM☉`) | m³/s² | Vitesse, durée, éclat. La masse des neutrinos empêche de le déduire sans rejouer la recette d'EVA § 1.3 |
 | Rayon de l'étoile juste avant | m | Choix du modèle, premier éclat ; l'utilisateur a pu le déverrouiller |
+| Région de l'étoile | – | Origine de la position. Une étoile détruite n'est plus dans le monde : sa région ne se relit plus sur elle |
 | Position et vitesse de l'étoile juste avant | m, m/s | Centre de la matière ; le reste, lui, part avec l'impulsion |
 | Nature du résultat : rien, étoile à neutrons, trou noir | – | Nickel ou non ; le reste peut disparaître ensuite |
 

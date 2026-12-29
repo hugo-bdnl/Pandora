@@ -23,7 +23,7 @@ event-out-of-bounds =
 event-aim-unavailable = Aimed shots are not available here: the simulation sandbox is missing.
 event-aim-failed = The aimed shot does not reach its target: { $reason }
 
-event-requires-n-body = Force disruption and Destroy need the N-body simulation: set the region of body { $object } back to N-body.
+event-requires-n-body = This command needs the N-body simulation: set the region of body { $object } back to N-body.
 event-report-impact = Impact report
 event-report-spawn = Body creation report
 event-report-system = System report

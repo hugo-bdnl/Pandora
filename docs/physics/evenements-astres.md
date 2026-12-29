@@ -1,6 +1,6 @@
 # Fin d'une étoile, rupture par marée, visiteurs, rapport de système, avance longue (E2.2a)
 
-_Version : 2026-12-24, § 4 précisé le 2026-12-28 (groupes d'étoiles, étoile seule, plus aucune étoile). Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
+_Version : 2026-12-24, § 4 précisé le 2026-12-28 (groupes d'étoiles, étoile seule, plus aucune étoile), relecture du lot A4a le 2026-12-29 (§ 1.1 unité, § 1.7 astres concernés, § 1.9 contact avec un reste). Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
 Exigences EF-38, 39, 56, 63 à 66 ; décisions D177 à D184 ; [ADR-0033](../adr/0033-temps-au-dela-de-2076-avance-et-bond.md). Options écartées : [options-e2.2.md](options-e2.2.md)._
 
 Hors de ce fichier (E2.2b) : âge et vieillissement d'une étoile, vent, bond. Une valeur marquée **convention** est un choix de Pandora, sans loi
@@ -38,6 +38,8 @@ Holsapple et Michel 2006, 2008 : **non lus en entier**. Aucune taille limite n'e
 | Au-dessus, reste avec explosion (tableau § 1.3) | Explosion et reste | « avancée par vous » |
 | Au-dessus, effondrement direct (`f_fb = 1`) | Texte « le modèle prévoit un trou noir sans explosion » ; l'explosion forcée reste possible et laisse une étoile à neutrons | « hors modèle » |
 
+- **Unité** : dans tout le § 1, `GM☉` désigne la valeur nominale `(GM)☉ᴺ = 1,3271244 × 10²⁰ m³/s²` (IAU 2015 B3), à l'aller (`M = μ/(GM)☉ᴺ`) comme au retour (`μ = M (GM)☉ᴺ`), même pour le Soleil. Écart avec le
+  `GM` de DE440 : 3,11 × 10⁻¹⁰ relatif, donc `M0` = 1,000000000311 pour le Soleil réel. Le bilan en `μ` reste exact.
 - `M0` = masse de l'étoile à `t_e`, en `μ/GM☉` : une étoile créée est supposée neuve en E2.2a. Après fusion ou modification, le modèle d'étoile isolée
   s'applique à la nouvelle masse, « estimation ».
 - Deux étoiles ordinaires qui se touchent fusionnent (EF-25) sans exploser : « pas d'explosion : deux étoiles ordinaires forment une étoile plus
@@ -196,7 +198,10 @@ E_liaison,i = 0,6 G M_i²/R_i = 0,6 μ_i² / (G R_i)     rapport_i = E_i / E_lia
   Options-e2.2.md utilisait 10⁴⁴ J. Même `E` sous le seuil (**convention**, « hors modèle »).
 - Formule de liaison d'une sphère uniforme, plus basse que la vraie : le rapport reste une borne haute. Lumière : ~1 % en plus, ignorée. Neutrinos : ~100 fois
   plus d'énergie, mais ils traversent la planète [J17].
-- Affiché pour toutes les planètes et lunes, autres systèmes compris, sans retard de propagation. « Destruction possible, estimation » **si et seulement si**
+- **Astres concernés** : planètes, lunes et planètes naines d'au moins 500 km de rayon, soit ceux que « Détruire » accepte (§ 2.1). Pas les amas de débris : `E_liaison` suppose une sphère entière, déjà défaite. Pas les petits corps.
+- `μ_i` doit être celui de l'astre, pas de son système. Pluton est le seul écart notable : le `GM` du système (975,5 km³/s², contre 869,3 pour Pluton seul) rend le rapport 1,26 fois trop bas, donc plus une borne haute. Sans effet
+  sur la mention à moins de 667 au.
+- Affiché pour tous ces astres, autres systèmes compris, sans retard de propagation. « Destruction possible, estimation » **si et seulement si**
   `rapport ≥ 1`. Aucun astre n'est retiré. Aucun seuil de destruction n'est publié.
 
 | Cas | F (J/m²) | E_i (J) | E_liaison (J) | Rapport |
@@ -233,6 +238,23 @@ T     = 5772 K × [ (L/L☉ᴺ) / (R/R☉ᴺ)² ]^(1/4)      R = 12 450 m, R☉�
 - **Validité** : ordre de grandeur. Sept étoiles à neutrons isolées réelles, plus froides (45 à 104 eV, contre 146 ici), brillent en lumière visible 5 à 12 fois plus que le corps noir ajusté à leurs rayons X, et
   l'une d'elles 50 fois, sans explication admise [KA11] : l'éclat calculé est sans doute trop faible de 1,7 à 2,7 magnitudes.
 - **Ignoré** : décalage vers le rouge gravitationnel (`√(1 − 2μ/(Rc²))` = 0,83 pour 1,314 M☉), atmosphère, champ magnétique, émission de pulsar, nébuleuse, refroidissement.
+
+### 1.9 Contact avec un reste
+**Règle** : si l'un des deux corps d'une fusion est un reste, le corps fusionné est un reste, quels que soient les masses et le survivant. C'est un trou noir si l'un des deux l'était ou si la masse totale
+dépasse 2,5 M☉ ; sinon une étoile à neutrons. Rayon, luminosité et température : § 1.3 et § 1.8 à la masse totale.
+
+- Inchangés ([impacts.md](impacts.md#fusion-parfaite-ef-25)) : masse totale, barycentre, identité. Le survivant est donc le primaire, sinon le plus lourd ; **seule sa nature change**. Il prend les marques de l'explosion que portait le reste absorbé.
+- Un trou noir ne disparaît pas dans une étoile. Une étoile à neutrons avalée par une étoile massive accrète vite et dépasserait sa masse limite en minutes ou en heures (Cheong, Radice, Fryer 2026, arXiv:2604.23503) ; Hutchinson-Smith
+  et al. 2024 (doi:10.3847/1538-4357/ad88f3) obtiennent aussi un trou noir. Contre-exemple : Williams et al. 2025 (doi:10.3847/1538-4357/ae100d) forment des objets stables (étoile à neutrons au centre d'une enveloppe). **Résumés lus seulement.**
+- **Convention, borne haute** : toute la masse est gardée. Hutchinson-Smith et al. trouvent que presque toute l'enveloppe est chassée. Les orbites restent donc plus liées que dans la nature. Aucune part éjectée n'est inventée.
+- Mention : « Fusion avec un reste : estimation. Toute la masse est gardée ; en réalité, une grande part de l'étoile serait sans doute éjectée. » Ni « hors modèle » (contact naturel), ni « pas d'explosion ». Seulement si l'autre corps est une étoile ou un reste : une planète qui tombe sur un reste ne la porte pas.
+- Vitesse relative `v² > 10⁻³ c²` au contact (petit corps sur une étoile à neutrons : 0,56 c) : mention « 1PN hors domaine » ; l'énergie newtonienne y est 24 % trop basse, et n'a plus de sens au rayon d'un trou noir.
+
+| Survivant | Absorbé | Résultat | Rayon (m) |
+|---|---|---|---|
+| Étoile 15 M☉ | Trou noir 5,923078 | Trou noir, 20,923078 M☉ | 61 791,1 |
+| Étoile primaire 1 M☉ | Étoile à neutrons 1,314028 | Étoile à neutrons, 2,314028 M☉ | 12 450 |
+| Étoile 1,4 M☉ | Étoile à neutrons 1,314028 | Trou noir, 2,714028 M☉ | 8 015,2 |
 
 ## 2. Rupture par marée
 
@@ -452,7 +474,7 @@ de chaque instant, sans centre saisi ni astre « posé ». La planète d'une lun
 
 - « Rompu » se cumule : « rompu et libéré ». Une lune encore liée à une planète libérée : « libérée avec sa planète ». Une lune qui quitte sa planète mais reste liée à l'étoile :
   « présente, tourne maintenant autour de l'étoile ». Un corps déjà non lié avant : « présent, déjà non lié ».
-- Étoile devenue étoile à neutrons ou trou noir : « présente », avec sa nouvelle nature.
+- Étoile devenue étoile à neutrons ou trou noir, par explosion ou par fusion (§ 1.9), et étoile à neutrons devenue trou noir : « présente », avec sa nouvelle nature.
 - **Avant et après** : distance à l'hôte ; `a`, `e`, `i` (sur l'écliptique J2000), `P`, `q` osculateurs, `μ` = hôte + corps ; ou `v∞ = √(2ε)` si non lié ; température d'équilibre
   ([§ 3](creation-astres.md#3-température-déquilibre) ; albédos des corps réels : [§ 3.1](creation-astres.md#31-albédos-de-bond-des-corps-réels-rapport-de-système-ef-66), « non disponible » hors de la table), « non calculée » sans étoile lumineuse. Après une supernova, elle suit la luminosité du reste, « estimation ».
 - Hôte non identique avant et après : montrer les deux noms, ne pas soustraire les éléments.
@@ -635,6 +657,7 @@ créé, le contact est à vérifier avant la reprise.
 | Position des îlots d'effondrement direct | « estimation » |
 | Éclat visible d'une étoile à neutrons : modèle de corps noir, observations 5 à 12 fois plus brillantes [KA11] | « extrapolé » |
 | Reste dont la masse dépasse 2,5 M☉ après une fusion : devient un trou noir (seuil du § 1.3 ; masse maximale réelle incertaine) | « estimation » ; spec 006, PO-10 |
+| Part de matière éjectée quand une étoile et un reste fusionnent (§ 1.9), articles lus en résumé | Masse du corps fusionné : borne haute |
 | Taux `s` des visiteurs réels, sans la covariance de la solution | Ordre de grandeur seulement |
 | Effet du nouveau pôle sur la Lune, non mesuré | Paliers de la Lune, à rejouer |
 | Solution 3I n° 55, temporaire | À relire avant la recette |

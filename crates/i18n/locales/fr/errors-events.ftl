@@ -23,7 +23,7 @@ event-out-of-bounds =
 event-aim-unavailable = Le tir visé n'est pas disponible ici : le bac à sable de simulation manque.
 event-aim-failed = Le tir visé n'aboutit pas : { $reason }
 
-event-requires-n-body = Forcer la rupture et Détruire demandent la simulation N-corps : repassez la région de l'astre { $object } en N-corps.
+event-requires-n-body = Cette commande demande la simulation N-corps : repassez la région de l'astre { $object } en N-corps.
 event-report-impact = Rapport d'impact
 event-report-spawn = Rapport de création d'un corps
 event-report-system = Rapport de système

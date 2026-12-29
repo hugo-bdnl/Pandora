@@ -21,6 +21,7 @@ use super::orientation::{
 use super::placement::{Centre, PlaneBasis};
 use super::{DefaultValue, PLANET_RADIUS_MODEL_ID, ValueMark, planet_defaults, star_defaults};
 use crate::bounds;
+use crate::categories::is_remnant;
 use crate::categories::star::STAR_ID;
 use crate::stellar;
 
@@ -54,7 +55,10 @@ pub const STAR_LINKED_KEYS: [&str; 3] = [
 /// Un astre du créateur : sans `horizons_id`, avec une période de rotation au magasin (`create-body` l'écrit toujours ;
 /// `spawn-body` jamais).
 pub fn is_creator_body(object: &Object) -> bool {
-    object.horizons_id.is_none() && value_of(object, keys::ROTATION_PERIOD).is_some()
+    // Un reste de supernova ne suit plus les lois de l'astre créé.
+    object.horizons_id.is_none()
+        && !is_remnant(&object.category)
+        && value_of(object, keys::ROTATION_PERIOD).is_some()
 }
 
 pub(crate) fn value_of(object: &Object, key: &str) -> Option<f64> {

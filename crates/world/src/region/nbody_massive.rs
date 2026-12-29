@@ -41,6 +41,8 @@ struct Plan {
     radius: Vec<(usize, f64)>,
     /// `(indice local, cible, état)`, dans l'ordre des changements.
     state: Vec<(usize, Target, StateVector)>,
+    /// `(indice local, indice massif, variation de vitesse)`, ajoutée à l'état exact de la coupe.
+    kick: Vec<(usize, usize, [f64; 3])>,
     /// Éditions des membres de systèmes vivants (GM, rayon, état), dans l'ordre des changements.
     members: Vec<MemberEdit>,
     remove_massive: BTreeSet<usize>,
@@ -148,6 +150,26 @@ impl<I: Integrator> NBodyRegion<I> {
                     }
                     plan.state.push((*local, target, *state));
                 }
+                MassiveEdit::Kick {
+                    local,
+                    velocity_change_m_per_s,
+                } => {
+                    if !velocity_change_m_per_s.iter().all(|v| v.is_finite()) {
+                        return Err(invalid(
+                            "région N-corps : variation de vitesse finie exigée",
+                        ));
+                    }
+                    match target(*local)? {
+                        Target::Massive(i) => {
+                            plan.kick.push((*local, i, *velocity_change_m_per_s));
+                        }
+                        Target::Member { .. } => {
+                            return Err(invalid(
+                                "région N-corps : pas d'impulsion sur un membre de système",
+                            ));
+                        }
+                    }
+                }
                 MassiveEdit::Remove { local } => {
                     match target(*local)? {
                         Target::Massive(i) => {
@@ -207,7 +229,8 @@ impl<I: Integrator> NBodyRegion<I> {
             .chain(plan.state.iter().filter_map(|(_, t, _)| match t {
                 Target::Massive(i) => Some(*i),
                 Target::Member { .. } => None,
-            }));
+            }))
+            .chain(plan.kick.iter().map(|k| k.1));
         for i in touched {
             if plan.remove_massive.contains(&i) {
                 return Err(invalid(
@@ -288,6 +311,15 @@ impl<I: Integrator> NBodyRegion<I> {
             };
             applied.previous_states.push((*local, previous));
         }
+        for &(local, index, dv) in &plan.kick {
+            let b = &mut bodies[index];
+            let previous = StateVector {
+                position_m: b.position_m,
+                velocity_m_per_s: b.velocity_m_per_s,
+            };
+            b.velocity_m_per_s = std::array::from_fn(|k| b.velocity_m_per_s[k] + dv[k]);
+            applied.previous_states.push((local, previous));
+        }
         for (index, gm) in &plan.gm {
             bodies[*index].gm_m3_per_s2 = *gm;
         }
@@ -306,6 +338,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 Target::Massive(i) => Some(*i),
                 Target::Member { .. } => None,
             }))
+            .chain(plan.kick.iter().map(|k| k.1))
             .collect();
         for &i in &plan.point_mass {
             self.forget_dissolved(i - plan.remove_massive.range(..i).count());

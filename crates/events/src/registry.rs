@@ -43,6 +43,12 @@ pub trait StateLookup {
         None
     }
 
+    /// Instant des états que rend [`Self::state`]. `None` : non dit. Sert à une saisie datée de ce même instant pour
+    /// refuser ce que l'application refuserait (`EventType::complete`).
+    fn epoch_of_states(&self) -> Option<f64> {
+        None
+    }
+
     /// Primaire de la région (le Soleil, ou l'étoile d'un système isolé). `None` : sans primaire, ou inconnu.
     fn primary(&self, region: RegionId) -> Option<ObjectId> {
         let _ = region;
@@ -92,6 +98,17 @@ pub trait EventType: Send + Sync {
     /// identifiant d'un ajout planifié serait réattribué à une saisie ultérieure. OBLIGATOIRE, sans défaut : un type
     /// tiers qui crée des objets ne peut pas l'oublier ; un type qui n'en crée pas répond `Vec::new()`.
     fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64>;
+    /// Complète la saisie à la CRÉATION de l'événement, et là seulement, de ce qui doit être décidé une fois pour toutes
+    /// (tirage par graine, écrit dans la charge utile) : `ctx` porte les objets à l'instant du monde. Le rejeu, la relecture
+    /// et l'import ne l'appellent pas. Défaut : la saisie telle quelle.
+    fn complete(
+        &self,
+        payload: serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<serde_json::Value, EventError> {
+        let _ = ctx;
+        Ok(payload)
+    }
     /// Ce que l'événement fait aux astres, pour le rapport de système (EF-66). Pur, lu à `t_e` avant application.
     /// Défaut : rien.
     fn system_marks(&self, payload: &serde_json::Value, ctx: &EventContext<'_>) -> SystemMarks {

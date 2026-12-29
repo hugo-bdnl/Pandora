@@ -35,6 +35,8 @@ pub enum EventError {
     AimFailed(String),
     /// « Forcer la rupture » et « Détruire » demandent que la région de l'astre soit simulée en N-corps.
     RequiresNBody(ObjectId),
+    /// Détruirait le dernier corps massif d'une région ; même message que la suppression de ce corps.
+    RemovesLastMassive(ObjectId),
     Model(ModelError),
 }
 
@@ -61,6 +63,7 @@ impl EventError {
             Self::AimUnavailable => "event-aim-unavailable",
             Self::AimFailed(_) => "event-aim-failed",
             Self::RequiresNBody(_) => "event-requires-n-body",
+            Self::RemovesLastMassive(_) => "world-event-removes-last-massive",
             Self::Model(e) => e.message_key(),
         }
     }
@@ -82,7 +85,7 @@ impl EventError {
             }
             Self::DuplicateId(id) => vec![arg("event", id.0.to_string())],
             Self::DuplicateSeq(seq) => vec![arg("seq", seq.to_string())],
-            Self::NotATestMass(id) | Self::RequiresNBody(id) => {
+            Self::NotATestMass(id) | Self::RequiresNBody(id) | Self::RemovesLastMassive(id) => {
                 vec![arg("object", id.0.to_string())]
             }
             Self::OutOfBounds { quantity, value } => {

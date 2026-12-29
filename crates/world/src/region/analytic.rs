@@ -558,8 +558,8 @@ impl RegionPropagator for AnalyticRegion {
             }
             Change::SetFidelity { .. } | Change::Suspend { .. } => return Ok(()),
             Change::AddRegion { .. } => return Err(invalid("AddRegion relève du monde")),
-            Change::SetCategory { .. } => {
-                return Err(invalid("rupture : région N-corps seulement"));
+            Change::SetCategory { .. } | Change::Kick { .. } => {
+                return Err(invalid("rupture et supernova : région N-corps seulement"));
             }
         }
         self.reanchor(abs, gm, primary, drift, &layout)

@@ -11,6 +11,8 @@ mod modify_creator;
 pub mod remove;
 pub mod set_fidelity;
 pub mod spawn;
+pub mod supernova;
+mod supernova_record;
 pub mod tidal_warning;
 
 pub use create::CreateBody;
@@ -23,6 +25,7 @@ pub use modify::ModifyBody;
 pub use remove::RemoveBody;
 pub use set_fidelity::SetFidelity;
 pub use spawn::SpawnBody;
+pub use supernova::Supernova;
 pub use tidal_warning::TidalWarning;
 
 #[cfg(test)]

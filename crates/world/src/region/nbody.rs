@@ -874,7 +874,7 @@ where
             Change::SetProperty { .. } => {
                 test_mass(local, self)?;
             }
-            Change::SetCategory { .. } => return Err(massive_unsupported()),
+            Change::SetCategory { .. } | Change::Kick { .. } => return Err(massive_unsupported()),
             Change::SetFidelity { .. } | Change::Suspend { .. } => {}
             Change::AddRegion { .. } => {
                 return Err(invalid("région N-corps : AddRegion relève du monde"));

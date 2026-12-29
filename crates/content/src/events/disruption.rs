@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bounds;
 use crate::categories::debris_cluster::DEBRIS_CLUSTER_ID;
-use crate::categories::{DwarfPlanet, Moon, Planet};
+use crate::categories::{DwarfPlanet, Moon, Planet, is_remnant};
 use crate::creator::{Host, SystemBody, hosts};
 use crate::impact::report::MODEL_ROCHE;
 
@@ -655,7 +655,10 @@ impl TidalPolicy for TidalRules {
         secondary: ObjectId,
     ) -> TidalAction {
         match objects.get(secondary) {
-            Some(o) if o.category.0 == DEBRIS_CLUSTER_ID => TidalAction::Ignore,
+            // Un reste n'est ni rompu ni averti (EVA § 2.1).
+            Some(o) if o.category.0 == DEBRIS_CLUSTER_ID || is_remnant(&o.category) => {
+                TidalAction::Ignore
+            }
             Some(o) if is_disruptable(o) => TidalAction::Replace {
                 kind: EventKind(KIND.to_owned()),
                 payload: serde_json::json!({

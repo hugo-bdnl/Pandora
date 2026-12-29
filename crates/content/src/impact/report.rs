@@ -15,7 +15,7 @@ use pandora_sim::tidal;
 
 use crate::categories::debris_cluster::DEBRIS_CLUSTER_ID;
 
-use crate::categories::Star;
+use crate::categories::{Star, is_remnant};
 use crate::impact::crater::{Crater, CraterInput, CraterNotApplicable, crater};
 use crate::impact::energy::{
     dissipated_energy_j, mutual_potential_energy_j, tnt_equivalent_kg, transferred_angular_momentum,
@@ -336,8 +336,11 @@ fn surface_mentions(b: &mut Builder, t: &Body<'_>, g: &ImpactGeometry) {
 }
 
 fn roche_items(b: &mut Builder, t: &Body<'_>, p: &Body<'_>) {
-    // Un amas de débris n'est plus ni rompu ni averti (EVA § 2.4).
-    if p.object.category.0 == DEBRIS_CLUSTER_ID || !tidal::roche_applies(t.mu, p.mu) {
+    // Un amas de débris n'est plus ni rompu ni averti (EVA § 2.4), un reste de supernova non plus (§ 2.1).
+    if p.object.category.0 == DEBRIS_CLUSTER_ID
+        || is_remnant(&p.object.category)
+        || !tidal::roche_applies(t.mu, p.mu)
+    {
         return;
     }
     let limit = fluid_roche_limit_m(p.radius_m, t.mu, p.mu);

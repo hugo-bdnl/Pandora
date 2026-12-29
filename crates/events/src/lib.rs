@@ -26,4 +26,7 @@ pub use system::{
     SystemComparison, SystemMarks, SystemReport, SystemReporter, SystemSnapshot, Temperature,
     Verdict, VerdictNote,
 };
-pub use tidal::{DEBRIS_PROPERTY, OFF_MODEL_PROPERTY, TidalAction, TidalPolicy};
+pub use tidal::{
+    ADVANCED_PROPERTY, DEBRIS_PROPERTY, OFF_MODEL_PROPERTY, REMNANT_PROPERTY, TidalAction,
+    TidalPolicy,
+};

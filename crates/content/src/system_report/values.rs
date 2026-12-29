@@ -8,7 +8,7 @@ use pandora_sim::elements_from_state;
 
 use super::verdicts::{Outcome, Side, norm, sub};
 use crate::bond_albedo;
-use crate::categories::star::STAR_ID;
+use crate::categories::is_stellar;
 use crate::creator::{ReferencePlane, equilibrium_temperature_k, reference_basis};
 
 pub(super) fn body_ref(object: &Object) -> BodyRef {
@@ -169,7 +169,7 @@ fn motion(side: &Side<'_>, id: ObjectId, host: &[ObjectId]) -> (Option<f64>, Mot
 
 fn temperature(side: &Side<'_>, object: &Object) -> Temperature {
     let t_tdb_s = side.snapshot.t_tdb_s;
-    if object.category.0 == STAR_ID {
+    if is_stellar(&object.category) {
         return EmissionModel::of(object).map_or(Temperature::NoEmission, |m| {
             Temperature::Effective(m.at(t_tdb_s).effective_temperature_k)
         });

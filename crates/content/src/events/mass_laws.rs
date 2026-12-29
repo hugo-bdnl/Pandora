@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bounds;
 use crate::categories::star::STAR_ID;
+use crate::end_of_life::remnant;
 use crate::stellar::{self, SUN_ANCHOR, SUN_HORIZONS_ID, StellarValues};
 
 /// Identifiant du modèle « rayon à densité constante » dans les provenances `Derived`.
@@ -58,6 +59,10 @@ pub(crate) fn derived_changes(
     law: Option<RadiusLaw>,
     explicit_radius: bool,
 ) -> Result<Vec<Change>, EventError> {
+    // Un reste reprend ses propres formules, quelle que soit la loi choisie (EVA § 1.8).
+    if let Some(nature) = remnant::nature_after(object, new_gm) {
+        return remnant::changes(object, nature, new_gm, explicit_radius);
+    }
     let is_star = object.category.0 == STAR_ID;
     let law = law.unwrap_or(if is_star {
         RadiusLaw::Stellar

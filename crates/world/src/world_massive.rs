@@ -23,11 +23,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_events::{
-    Change, DEBRIS_PROPERTY, EventEnvelope, EventOutcome, OFF_MODEL_PROPERTY, Report,
+    ADVANCED_PROPERTY, Change, DEBRIS_PROPERTY, EventEnvelope, EventOutcome, OFF_MODEL_PROPERTY,
+    REMNANT_PROPERTY,
 };
 use pandora_model::{
-    CategoryId, DynamicsRole, EmissionModel, Fidelity, MessageKey, Object, ObjectId, Original,
-    PropertyKey, Provenance, StateVector, keys,
+    CategoryId, DynamicsRole, EmissionModel, Fidelity, Object, ObjectId, Original, PropertyKey,
+    Provenance, StateVector, keys,
 };
 use pandora_sim::BodyState;
 use pandora_sim::codec::MAX_MASSIVE_BODIES;
@@ -40,6 +41,7 @@ use crate::event_status::SkipReason;
 use crate::region::{MassiveEdit, invalid};
 use crate::world::World;
 use crate::world_events::{Processed, recorded_quantity};
+use crate::world_report::merge_warnings;
 
 /// Clés des avertissements « hors domaine » (D27, evenements-corps-massifs.md § 5.2), non bloquants.
 pub mod warning {
@@ -77,6 +79,8 @@ pub struct ChangedBody {
     pub index: usize,
     /// Étoile (primaire de la région) : relations stellaires applicables.
     pub is_star: bool,
+    /// Reste de supernova : ni relations stellaires ni corps géant ; le rayon de Schwarzschild reste contrôlé.
+    pub is_remnant: bool,
 }
 
 /// Marquage « hors domaine » des conditions 1 à 6 sur l'état `bodies` d'après l'événement (primaire `primary`).
@@ -98,10 +102,13 @@ pub fn massive_warnings(
             continue;
         };
         let solar = b.gm_m3_per_s2 / GM_SUN_NOMINAL_M3_PER_S2;
-        if ch.is_star && !(STAR_MASS_MIN_SOLAR..=STAR_MASS_MAX_SOLAR).contains(&solar) {
+        if !ch.is_remnant
+            && ch.is_star
+            && !(STAR_MASS_MIN_SOLAR..=STAR_MASS_MAX_SOLAR).contains(&solar)
+        {
             star_range = true;
         }
-        if !ch.is_star && solar > STAR_MASS_MIN_SOLAR {
+        if !ch.is_remnant && !ch.is_star && solar > STAR_MASS_MIN_SOLAR {
             giant = true;
         }
         if b.radius_m < 2.0 * b.gm_m3_per_s2 / c2 {
@@ -158,6 +165,8 @@ struct MassivePlan {
     edits: Vec<MassiveEdit>,
     /// Cibles des `SetState` massifs, dans l'ordre des `edits`.
     state_targets: Vec<ObjectId>,
+    /// Cibles des `Kick` massifs, dans l'ordre des `edits` : leurs états précédents suivent ceux des `SetState`.
+    kick_targets: Vec<ObjectId>,
     removed: Vec<ObjectId>,
     /// Corps massifs qui deviennent des amas, avec leur catégorie.
     categories: Vec<(ObjectId, CategoryId)>,
@@ -203,12 +212,13 @@ fn plan_massive_property(
                 radius_m: value,
             });
         }
+        // Zéro : un trou noir n'émet rien. La catégorie de l'objet refuse ce zéro pour les autres.
         keys::LUMINOSITY | keys::EFFECTIVE_TEMPERATURE => {
-            if !(value.is_finite() && value > 0.0) {
+            if !(value.is_finite() && value >= 0.0) {
                 return Err(out_of_bounds(&key.0));
             }
         }
-        DEBRIS_PROPERTY | OFF_MODEL_PROPERTY => {}
+        DEBRIS_PROPERTY | OFF_MODEL_PROPERTY | ADVANCED_PROPERTY | REMNANT_PROPERTY => {}
         // E2.1 : grandeurs d'un astre créé, sans effet dynamique ; leurs bornes sont celles de la catégorie.
         keys::BOND_ALBEDO
         | keys::ICE_FRACTION
@@ -266,6 +276,7 @@ impl World {
             rank: usize::MAX,
             edits: Vec::new(),
             state_targets: Vec::new(),
+            kick_targets: Vec::new(),
             removed: Vec::new(),
             categories: Vec::new(),
             properties: Vec::new(),
@@ -346,6 +357,22 @@ impl World {
                             state: *state,
                         });
                         plan.state_targets.push(*id);
+                    }
+                    None => plan.others.push(change.clone()),
+                },
+                Change::Kick {
+                    id,
+                    velocity_change_m_per_s,
+                } => match self.massive_target(*id) {
+                    Some((rank, local)) => {
+                        if !bind(&mut plan, rank) {
+                            return Ok(None);
+                        }
+                        plan.edits.push(MassiveEdit::Kick {
+                            local,
+                            velocity_change_m_per_s: *velocity_change_m_per_s,
+                        });
+                        plan.kick_targets.push(*id);
                     }
                     None => plan.others.push(change.clone()),
                 },
@@ -482,7 +509,8 @@ impl World {
             .collect();
         // Étape 6 : magasin (états et grandeurs), `locals`, régions, index.
         let mut store = self.store.clone();
-        for (id, (_, previous)) in plan.state_targets.iter().zip(&applied.previous_states) {
+        let targets = plan.state_targets.iter().chain(&plan.kick_targets);
+        for (id, (_, previous)) in targets.zip(&applied.previous_states) {
             let object = store.get(*id).ok_or(WorldError::Model(
                 pandora_model::ModelError::UnknownObject(*id),
             ))?;
@@ -569,6 +597,7 @@ impl World {
             .map(|index| ChangedBody {
                 index,
                 is_star: applied.primary_after == Some(index),
+                is_remnant: false,
             })
             .collect();
         // Les membres édités viennent derrière les corps massifs, pour les seuls avertissements (M1 de la revue du lot 1e).
@@ -580,10 +609,12 @@ impl World {
             .collect();
         // Une étoile créée n'est pas le primaire : sans cela elle serait « corps non stellaire géant ».
         let created_stars = self.created_stars(rank);
+        let remnants = self.marked_indices(rank, REMNANT_PROPERTY);
         let changed: Vec<ChangedBody> = changed
             .into_iter()
             .map(|c| ChangedBody {
                 is_star: c.is_star || created_stars.contains(&c.index),
+                is_remnant: remnants.contains(&c.index),
                 ..c
             })
             .collect();
@@ -610,26 +641,10 @@ impl World {
     }
 }
 
-/// Ajoute les avertissements au rapport de l'événement (en crée un s'il n'y en a pas).
-fn merge_warnings(report: Option<Report>, warnings: Vec<&'static str>) -> Option<Report> {
-    if warnings.is_empty() {
-        return report;
-    }
-    let mut report = report.unwrap_or_else(|| Report {
-        title: MessageKey::from_static("event-report-massive"),
-        items: Vec::new(),
-        warnings: Vec::new(),
-        system: None,
-    });
-    report
-        .warnings
-        .extend(warnings.into_iter().map(MessageKey::from_static));
-    Some(report)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pandora_model::MessageKey;
     use pandora_sim::constants::AU_M;
 
     fn body(gm: f64, x: f64, vy: f64, radius_m: f64) -> BodyState {
@@ -653,6 +668,7 @@ mod tests {
         ChangedBody {
             index,
             is_star: true,
+            is_remnant: false,
         }
     }
 
@@ -660,6 +676,7 @@ mod tests {
         ChangedBody {
             index,
             is_star: false,
+            is_remnant: false,
         }
     }
 

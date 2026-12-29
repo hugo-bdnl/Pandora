@@ -91,7 +91,7 @@ vitesse et l'angle sont donnés.
 | Paramètre gravitationnel | `μ = μ_t + μ_p` |
 | Position | `r = (μ_t r_t + μ_p r_p) / μ` (barycentre de la paire) |
 | Vitesse | `v = (μ_t v_t + μ_p v_p) / μ` |
-| Identité, type, texture | ceux de la cible ; si l'un des corps est l'étoile primaire, elle garde son identité |
+| Identité, type, texture | ceux de la cible, sauf fusion avec une étoile à neutrons ou un trou noir : le corps fusionné devient un reste ([evenements-astres.md § 1.9](evenements-astres.md#19-contact-avec-un-reste)) ; si l'un des corps est l'étoile primaire, elle garde son identité |
 | Rayon | règle de la cible : « densité constante » → volumes additifs `R = (R_t³ + R_p³)^{1/3}` ; « rayon constant » → `R_t` ; étoile → [etoiles.md](etoiles.md) |
 | Masse-test percutant un corps massif | même formules avec la masse d'impact de la masse-test |
 

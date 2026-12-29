@@ -13,7 +13,7 @@ use super::{
     Host, Stability, SystemBody, ThroughputInput, assess_stability, equilibrium_temperature_k,
     estimate_years_per_s, exceeds_cohesion_limit, is_moon, warns_slowdown,
 };
-use crate::categories::star::STAR_ID;
+use crate::categories::is_stellar;
 use crate::events::ModifyBody;
 use crate::events::modify;
 
@@ -134,7 +134,7 @@ fn evaluate(body: PosedBody, ctx: &EventContext<'_>, creates: bool) -> Evaluatio
         test_masses: test_mass_count(ctx),
     });
     let moon = is_moon(&system, object.id);
-    let star = object.category.0 == STAR_ID;
+    let star = is_stellar(&object.category);
     let temperature = value_of(object, keys::EFFECTIVE_TEMPERATURE);
     Evaluation {
         equilibrium_temperature_k: value_of(object, keys::BOND_ALBEDO)
@@ -190,6 +190,7 @@ pub fn pose_modification(
                 object.properties.insert(key, quantity);
             }
             Change::SetState { state: next, .. } => state = next,
+            Change::SetCategory { category, .. } => object.category = category,
             _ => {}
         }
     }
@@ -197,7 +198,7 @@ pub fn pose_modification(
     let laws = creator.then(|| Laws {
         id,
         gm: value_of(&object, keys::GM).unwrap_or(0.0),
-        composition: (object.category.0 != STAR_ID)
+        composition: (!is_stellar(&object.category))
             .then(|| {
                 let fraction = |key: &str| {
                     object

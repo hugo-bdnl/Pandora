@@ -73,7 +73,16 @@ pub fn check_state(state: &StateVector) -> Result<(), EventError> {
     if r.is_nan() || r > POSITION_MAX_M {
         return Err(out_of_bounds("position", r));
     }
-    let v = norm(&state.velocity_m_per_s);
+    check_velocity(&state.velocity_m_per_s)
+}
+
+/// La vitesse seule, pour un état CALCULÉ (impulsion, fusion) dont la position n'est pas saisie : un astre peut être à
+/// plus de [`POSITION_MAX_M`] de l'origine.
+///
+/// # Errors
+/// `OutOfBounds` sur `velocity`.
+pub fn check_velocity(velocity_m_per_s: &[f64; 3]) -> Result<(), EventError> {
+    let v = norm(velocity_m_per_s);
     if v.is_nan() || v >= VELOCITY_MAX_OVER_C * SPEED_OF_LIGHT_M_PER_S {
         return Err(out_of_bounds("velocity", v));
     }

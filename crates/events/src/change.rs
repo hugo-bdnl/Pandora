@@ -33,6 +33,12 @@ pub enum Change {
         id: ObjectId,
         state: StateVector,
     },
+    /// La vitesse de l'objet augmente de `velocity_change_m_per_s` ; sa position ne change pas. L'addition porte sur
+    /// l'état exact de la coupe à `t_e` (impulsion d'un reste). Même provenance écrite que [`Change::SetState`].
+    Kick {
+        id: ObjectId,
+        velocity_change_m_per_s: [f64; 3],
+    },
     /// L'objet change de catégorie et devient un point massif sans aplatissement (amas de débris, EF-65) : même
     /// identifiant, mêmes grandeurs (un changement de GM, de rayon ou d'état est écrit à part).
     SetCategory {

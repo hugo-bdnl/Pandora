@@ -185,8 +185,8 @@ impl RegionPropagator for FrozenRegion {
             }
             Change::SetProperty { .. } | Change::SetFidelity { .. } | Change::Suspend { .. } => {}
             Change::AddRegion { .. } => return Err(invalid("AddRegion relève du monde")),
-            Change::SetCategory { .. } => {
-                return Err(invalid("rupture : région N-corps seulement"));
+            Change::SetCategory { .. } | Change::Kick { .. } => {
+                return Err(invalid("rupture et supernova : région N-corps seulement"));
             }
         }
         Ok(())

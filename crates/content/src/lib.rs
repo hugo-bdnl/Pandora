@@ -14,6 +14,7 @@ pub mod bounds;
 pub mod builtin;
 pub mod categories;
 pub mod creator;
+pub mod end_of_life;
 pub mod events;
 pub mod impact;
 pub mod stellar;

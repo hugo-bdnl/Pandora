@@ -4,7 +4,7 @@
 use pandora_model::{Object, keys};
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G;
 
-use crate::categories::star::STAR_ID;
+use crate::categories::is_stellar;
 use crate::impact::report::impact_mass_m3_per_s2;
 
 const PI: f64 = std::f64::consts::PI;
@@ -58,7 +58,7 @@ pub fn surface_density_kg_m3(object: &Object) -> Option<f64> {
 
 /// Faux pour une étoile et pour Jupiter, Saturne, Uranus, Neptune.
 pub fn has_solid_surface(object: &Object) -> bool {
-    object.category.0 != STAR_ID && !is_listed(object, &GAS_GIANT_IDS)
+    !is_stellar(&object.category) && !is_listed(object, &GAS_GIANT_IDS)
 }
 
 /// Vrai pour Vénus, Terre, Mars.

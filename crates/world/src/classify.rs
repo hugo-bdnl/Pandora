@@ -83,6 +83,7 @@ fn class_of_change(
         }
         Change::RemoveObject { id }
         | Change::SetState { id, .. }
+        | Change::Kick { id, .. }
         | Change::SetProperty { id, .. }
         | Change::SetCategory { id, .. } => by_target(*id),
         Change::SetFidelity { .. } | Change::AddRegion { .. } | Change::Suspend { .. } => {
