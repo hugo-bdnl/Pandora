@@ -35,6 +35,7 @@ pub mod product_file;
 pub mod product_ui;
 pub mod shell;
 pub mod sky;
+pub mod supernova_host;
 pub mod surfaces;
 pub mod survivor;
 pub mod system_report;

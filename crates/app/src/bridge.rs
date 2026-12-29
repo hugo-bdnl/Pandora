@@ -7,7 +7,9 @@
 use std::collections::BTreeMap;
 
 use pandora_content::categories::appearance;
+use pandora_content::categories::black_hole::BLACK_HOLE_ID;
 use pandora_content::categories::debris_cluster::DEBRIS_CLUSTER_ID;
+use pandora_content::categories::neutron_star::NEUTRON_STAR_ID;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_data::DataSet;
 use pandora_model::emission::{SUN_HORIZONS_ID, TEMPERATURE_SUN_NOMINAL_K};
@@ -111,9 +113,10 @@ impl ShapeTable {
         Self { by_object }
     }
 
-    /// Forme dessinée de l'objet `o`. Un amas de débris est une sphère, quel que soit l'astre qu'il était (`J_n = 0`).
+    /// Forme dessinée de l'objet `o`. Un amas de débris ou un reste est une sphère, quel que soit l'astre qu'il était
+    /// (`J_n = 0`).
     pub fn shape_of_object(&self, o: &ObjectSample) -> Option<BodyShape> {
-        if is_debris_cluster(o) {
+        if is_debris_cluster(o) || remnant_key(o).is_some() {
             return None;
         }
         self.shape_of(o.id, o.radius_m)
@@ -138,6 +141,14 @@ fn is_debris_cluster(o: &ObjectSample) -> bool {
     o.category.0 == DEBRIS_CLUSTER_ID
 }
 
+/// Reste de supernova (CA-244) : sa clé de matériau. Comme un amas, il garde l'identifiant et le numéro Horizons de
+/// l'étoile (« 10 » pour le Soleil) : seule sa catégorie le distingue.
+fn remnant_key(o: &ObjectSample) -> Option<&'static str> {
+    [NEUTRON_STAR_ID, BLACK_HOLE_ID]
+        .into_iter()
+        .find(|id| o.category.0 == *id)
+}
+
 /// Clé de matériau d'un corps sans texture : sa catégorie, sauf si elle est aussi la clé d'un corps réel (`moon`), pour
 /// qu'aucun corps créé n'en prenne l'aspect (ADR-0032 point 4).
 fn untextured_key(category: &str) -> String {
@@ -149,13 +160,18 @@ fn untextured_key(category: &str) -> String {
 }
 
 /// Ce que le corps émet, pour le rendu. Le Soleil non modifié (numéro Horizons 10 à 5 772 K) est le blanc de référence :
-/// l'image d'E1.2 (EF-51 (2)). Modifié, il suit ses valeurs comme toute étoile.
+/// l'image d'E1.2 (EF-51 (2)). Modifié, il suit ses valeurs comme toute étoile. Un trou noir n'émet rien, quoi qu'il porte ;
+/// un reste n'est jamais le blanc de référence.
 pub fn render_emission(o: &ObjectSample) -> Option<pandora_render::Emission> {
+    if o.category.0 == BLACK_HOLE_ID {
+        return None;
+    }
     let Emission {
         effective_temperature_k,
         ..
     } = o.emission?;
     let reference = o.horizons_id.as_deref() == Some(SUN_HORIZONS_ID)
+        && remnant_key(o).is_none()
         && effective_temperature_k == TEMPERATURE_SUN_NOMINAL_K;
     Some(if reference {
         pandora_render::Emission::sun()
@@ -206,12 +222,12 @@ pub fn bridge_without_points(state: &FrameState, shapes: &ShapeTable) -> Bridged
                 RenderHint::Point if o.radius_m > 0.0 => untextured_key(&o.category.0),
                 _ => return None,
             };
+            // Amas ou reste : ni carte, ni anneaux, ni atmosphère ; tout cela suit la clé de matériau.
             let cluster = is_debris_cluster(o);
-            // Ni carte, ni anneaux, ni atmosphère : tout cela suit la clé de matériau.
-            let material = if cluster {
-                DEBRIS_CLUSTER_ID.to_owned()
-            } else {
-                material
+            let material = match remnant_key(o) {
+                Some(key) => key.to_owned(),
+                None if cluster => DEBRIS_CLUSTER_ID.to_owned(),
+                None => material,
             };
             Some(BodyDraw {
                 key: o.id.0,
@@ -221,10 +237,11 @@ pub fn bridge_without_points(state: &FrameState, shapes: &ShapeTable) -> Bridged
                 material: MaterialKey(material),
                 shape: shapes.shape_of_object(o),
                 emission: render_emission(o),
-                tint: if cluster {
-                    Some(Tint::debris_cluster())
-                } else {
-                    o.tint.map(render_tint)
+                tint: match o.category.0.as_str() {
+                    DEBRIS_CLUSTER_ID => Some(Tint::debris_cluster()),
+                    BLACK_HOLE_ID => Some(Tint::black_hole()),
+                    NEUTRON_STAR_ID => None,
+                    _ => o.tint.map(render_tint),
                 },
             })
         })
@@ -237,10 +254,11 @@ pub fn bridge_without_points(state: &FrameState, shapes: &ShapeTable) -> Bridged
         })
         .collect();
     let is_sun = |key: u64| {
-        state
-            .objects
-            .iter()
-            .any(|o| o.id.0 == key && o.horizons_id.as_deref() == Some(SUN_HORIZONS_ID))
+        state.objects.iter().any(|o| {
+            o.id.0 == key
+                && o.horizons_id.as_deref() == Some(SUN_HORIZONS_ID)
+                && remnant_key(o).is_none()
+        })
     };
     let sun = lights
         .iter()

@@ -93,6 +93,10 @@ pub enum Reason {
     Creator(CreatorRefusal),
     /// La réponse de l'hôte à la saisie n'est pas arrivée : la commande partira avec elle.
     Pending,
+    /// Vitesse d'impulsion saisie illisible, négative ou trop grande.
+    SupernovaSpeed,
+    /// Direction d'impulsion illisible ou nulle.
+    SupernovaDirection,
     DatePast,
     DateFormat,
     /// Date inexistante (30 février).
@@ -226,6 +230,10 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::EvaluatorLost => catalog.tr(pandora_i18n::keys::creator::EVALUATOR_LOST, &[]),
         Reason::Creator(refusal) => refusal.message(catalog),
         Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
+        Reason::SupernovaSpeed => catalog.tr(pandora_i18n::keys::supernova::ERROR_SPEED, &[]),
+        Reason::SupernovaDirection => {
+            catalog.tr(pandora_i18n::keys::supernova::ERROR_DIRECTION, &[])
+        }
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),
         Reason::DateFormat => catalog.tr(ui::DATE_FORMAT, &[]),
         Reason::DateInvalid => catalog.tr(pandora_i18n::keys::time::INVALID_DATE, &[]),

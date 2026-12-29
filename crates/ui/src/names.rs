@@ -209,7 +209,7 @@ pub fn display_name(object: &Object, catalog: &Catalog) -> String {
     if is_cluster(object) {
         cluster_name(catalog, &name, false)
     } else {
-        name
+        crate::remnant::name_of(object, &name, catalog).unwrap_or(name)
     }
 }
 

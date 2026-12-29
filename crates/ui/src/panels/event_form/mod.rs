@@ -20,6 +20,8 @@ pub mod remove;
 pub mod spawn;
 mod spawn_aid;
 mod spawn_input;
+pub mod supernova;
+mod watch;
 pub mod when;
 
 use std::collections::BTreeSet;
@@ -34,10 +36,12 @@ use crate::demo::fresh_notices;
 use crate::disruption::DisruptionFeed;
 use crate::event_index::EventIndex;
 use crate::names::is_cluster;
+use crate::supernova::{Request as SupernovaRequest, SupernovaFeed};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 pub use number::parse_number;
 pub use refusal::{Field, FormRefusal, Reason};
+pub use watch::ImpactWatch;
 
 use self::draw::Action;
 use self::when::{NOW_POLICY, NowPolicy, PauseInfo, Submission};
@@ -51,6 +55,7 @@ pub mod kinds {
     pub const DISRUPTION: &str = "disruption";
     pub const CREATE_BODY: &str = "create-body";
     pub const CREATE_SYSTEM: &str = "create-system";
+    pub const SUPERNOVA: &str = "supernova";
 }
 
 /// Formulaire à ouvrir.
@@ -70,6 +75,10 @@ pub enum FormRequest {
     Fidelity,
     /// Forcer la rupture de l'astre (EF-65).
     Disrupt(ObjectId),
+    /// Forcer une supernova (EF-56).
+    Supernova(ObjectId),
+    /// « Détruire » un astre cité par une supernova (EF-56 (7), PO-9).
+    Destroy(ObjectId),
     /// Créer une étoile ou une planète de la liste de D154 (spec 005 P1, P2).
     Create(CreatorKind),
 }
@@ -94,104 +103,7 @@ pub enum Form {
     Creator(Box<creator::CreatorState>),
     Advance(advance::AdvanceState),
     Disrupt(disrupt::DisruptState),
-}
-
-/// Q4 : un tir visé créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en
-/// pause quand la date affichée atteint l'impact.
-///
-/// Revue U3, M2 : la surveillance naît « en attente » ; elle est reliée à l'événement `spawn-body` du journal (retrouvé
-/// par son nom et sa date) quand l'hôte l'a accepté, et retirée si l'événement est refusé (jamais au journal),
-/// ignoré, annulé ou perdu par un saut, ou si l'hôte répond `Rejected` (A-37). Seule une surveillance reliée met le
-/// temps en pause.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ImpactWatch {
-    /// Nom saisi du corps créé.
-    pub name: String,
-    /// Date d'impact d'un tir visé ; `None` si elle est inconnue.
-    pub impact_epoch_tdb_s: Option<f64>,
-    /// Date de l'événement `spawn-body` (la date affichée pour « maintenant »).
-    pub spawn_epoch_tdb_s: f64,
-    /// Événement `spawn-body` relié ; `None` tant que l'hôte n'a pas rendu la main.
-    pub event: Option<EventId>,
-    /// Événements `spawn-body` de même nom déjà au journal à la création : jamais reliés.
-    existing: BTreeSet<EventId>,
-}
-
-/// Écart maximal, en secondes, entre la date demandée et l'époque de l'événement retrouvé (« maintenant » se joue à
-/// l'instant du monde, qui peut avoir avancé de quelques images).
-const LINK_TOLERANCE_S: f64 = 86_400.0;
-
-impl ImpactWatch {
-    /// Surveillance en attente d'un événement.
-    pub fn new(name: &str, spawn_epoch_tdb_s: f64, impact_epoch_tdb_s: Option<f64>) -> Self {
-        Self {
-            name: name.to_owned(),
-            impact_epoch_tdb_s,
-            spawn_epoch_tdb_s,
-            event: None,
-            existing: BTreeSet::new(),
-        }
-    }
-
-    /// Surveillance déjà reliée à l'événement `event`.
-    pub fn linked(self, event: EventId) -> Self {
-        Self {
-            event: Some(event),
-            ..self
-        }
-    }
-
-    fn excluding(self, existing: BTreeSet<EventId>) -> Self {
-        Self { existing, ..self }
-    }
-
-    /// L'événement du journal qui est ce tir : même nom, utilisateur, le plus proche de la date, pas déjà relié.
-    fn find_event(&self, index: &EventIndex, claimed: &BTreeSet<EventId>) -> Option<EventId> {
-        let distance = |epoch: f64| (epoch - self.spawn_epoch_tdb_s).abs();
-        // Un tir refusé puis renvoyé vite sous le même nom a une autre date d'impact : comparée au bit près quand
-        // l'événement la porte (une charge utile sans date d'impact n'écarte rien).
-        let same_impact = |id: &EventId| match (
-            self.impact_epoch_tdb_s,
-            index.get(*id).and_then(|f| f.impact_epoch_tdb_s),
-        ) {
-            (Some(wanted), Some(found)) => wanted.to_bits() == found.to_bits(),
-            _ => true,
-        };
-        index
-            .user_spawns(&self.name)
-            .iter()
-            .filter(|(epoch, id)| {
-                !self.existing.contains(id)
-                    && !claimed.contains(id)
-                    && distance(*epoch) <= LINK_TOLERANCE_S
-                    && same_impact(id)
-            })
-            .min_by(|a, b| distance(a.0).total_cmp(&distance(b.0)))
-            .map(|(_, id)| *id)
-    }
-
-    /// Surveillance mise à jour pour cette image, ou `None` si elle doit être retirée.
-    fn tracked(
-        self,
-        view: &UiView<'_>,
-        index: &EventIndex,
-        claimed: &mut BTreeSet<EventId>,
-    ) -> Option<Self> {
-        let alive =
-            |id: EventId| index.contains(id) && !view.event_statuses.skipped.contains_key(&id);
-        match self.event {
-            Some(id) => alive(id).then_some(self),
-            None => match self.find_event(index, claimed) {
-                Some(id) => {
-                    claimed.insert(id);
-                    alive(id).then(|| self.linked(id))
-                }
-                // A-37 : une surveillance en attente le reste (un rejeu de plusieurs secondes précède parfois
-                // l'événement) ; seuls un `Rejected`, `Imported` ou `GameLoaded` la retirent.
-                None => Some(self),
-            },
-        }
-    }
+    Supernova(supernova::SupernovaState),
 }
 
 /// Pause du temps mise par le formulaire (D76) et ce qui l'annule.
@@ -224,6 +136,9 @@ pub struct FormState {
     departure_tdb_s: Option<f64>,
     /// Rupture : astre qui l'offre et prévision de l'hôte.
     disruption: DisruptionFeed,
+    /// Supernova : étoile qui l'offre.
+    supernova_offered: Option<ObjectId>,
+    out_of_reach: Option<ObjectId>,
 }
 
 fn build(
@@ -259,6 +174,8 @@ fn build(
         FormRequest::Remove(id) => Form::Remove(remove::RemoveState::new(exists(id)?)),
         FormRequest::Fidelity => Form::Fidelity(fidelity::FidelityState::new(view)?),
         FormRequest::Disrupt(id) => Form::Disrupt(disrupt::DisruptState::new(exists(id)?)),
+        FormRequest::Destroy(id) => Form::Disrupt(disrupt::DisruptState::destroy(exists(id)?)),
+        FormRequest::Supernova(id) => Form::Supernova(supernova::SupernovaState::new(exists(id)?)),
         FormRequest::Advance(target) => Form::Advance(advance::AdvanceState::new(view, target)),
     })
 }
@@ -346,6 +263,38 @@ impl FormState {
     pub fn disruption_target(&self) -> Option<ObjectId> {
         match &self.form {
             Some(Form::Disrupt(state)) => Some(state.object),
+            _ => None,
+        }
+    }
+
+    /// Le formulaire ouvert est-il « Détruire » ?
+    pub fn disruption_destroys(&self) -> bool {
+        matches!(&self.form, Some(Form::Disrupt(state)) if state.destroy)
+    }
+
+    /// Ce que l'hôte sait de la supernova, avant l'image.
+    pub fn set_supernova_feed(&mut self, feed: SupernovaFeed) {
+        self.supernova_offered = feed.offered;
+        self.out_of_reach = feed.out_of_reach;
+        if let (Some(Form::Supernova(state)), Some(forecast)) = (&mut self.form, &feed.forecast) {
+            state.accept(forecast);
+        }
+    }
+
+    /// Astre sélectionné hors de la zone visitable.
+    pub fn out_of_reach(&self) -> Option<ObjectId> {
+        self.out_of_reach
+    }
+
+    /// Étoile qui offre « Forcer une supernova ».
+    pub fn supernova_offered(&self) -> Option<ObjectId> {
+        self.supernova_offered
+    }
+
+    /// Ce que le formulaire ouvert demande au moteur ; `None` sans formulaire ou sur une saisie refusée.
+    pub fn supernova_request(&self, speed_max_m_per_s: f64) -> Option<SupernovaRequest> {
+        match &self.form {
+            Some(Form::Supernova(state)) => state.request(speed_max_m_per_s),
             _ => None,
         }
     }
@@ -536,6 +485,11 @@ impl FormState {
             Some(Form::Creator(s)) => s.modify.is_some_and(|id| view.objects.get(id).is_none()),
             // Rompu entre-temps (marée) : plus rien à forcer.
             Some(Form::Disrupt(s)) => view.objects.get(s.object).is_none_or(is_cluster),
+            // Explosée entre-temps : un reste n'explose pas (PO-2).
+            Some(Form::Supernova(s)) => view
+                .objects
+                .get(s.object)
+                .is_none_or(crate::remnant::is_remnant),
             _ => false,
         };
         if gone { self.close() } else { Vec::new() }
@@ -549,6 +503,7 @@ impl FormState {
             Some(Form::Fidelity(s)) => fidelity::submission(s, view),
             Some(Form::Creator(s)) => creator::payload::submission(s, view),
             Some(Form::Disrupt(s)) => disrupt::submission(s, view),
+            Some(Form::Supernova(s)) => supernova::submission(s, view),
             Some(Form::Advance(_)) | None => {
                 Err(FormRefusal::new(Field::Form, Reason::NothingChanged))
             }

@@ -1,7 +1,7 @@
 //! Formulaire « Forcer la rupture » (EF-65, P3) : la prévision du moteur avant validation, puis la date. La charge utile
 //! est `{ "object": id, "cause": "forced" }`.
 
-use pandora_i18n::keys::{disruption as tx, events as ev};
+use pandora_i18n::keys::{disruption as tx, events as ev, supernova as sn};
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::ObjectId;
 use serde_json::json;
@@ -21,6 +21,8 @@ pub struct DisruptState {
     pub when: WhenState,
     /// Dernière prévision de l'hôte pour cet astre ; `None` : pas encore reçue.
     pub forecast: Option<Forecast>,
+    /// « Détruire » (EF-56 (7)) au lieu de « Forcer la rupture » : la même rupture, toujours « hors modèle ».
+    pub destroy: bool,
 }
 
 impl DisruptState {
@@ -29,6 +31,14 @@ impl DisruptState {
             object,
             when: WhenState::default(),
             forecast: None,
+            destroy: false,
+        }
+    }
+
+    pub fn destroy(object: ObjectId) -> Self {
+        Self {
+            destroy: true,
+            ..Self::new(object)
         }
     }
 }
@@ -88,10 +98,19 @@ fn lines(state: &DisruptState, name: &str, catalog: &Catalog) -> Vec<(String, bo
 
 pub fn model(state: &DisruptState, view: &UiView<'_>, catalog: &Catalog) -> DisruptModel {
     let name = name_of(state, view, catalog);
+    let (title, submit) = if state.destroy {
+        (sn::DESTROY_TITLE, sn::DESTROY_SUBMIT)
+    } else {
+        (tx::TITLE, tx::SUBMIT)
+    };
+    let mut lines = lines(state, &name, catalog);
+    if state.destroy {
+        lines.push((catalog.tr(sn::DESTROY_UNDO, &[]), false));
+    }
     DisruptModel {
-        title: catalog.tr(tx::TITLE, &[("name", Arg::Str(&name))]),
-        lines: lines(state, &name, catalog),
-        submit_label: catalog.tr(tx::SUBMIT, &[]),
+        title: catalog.tr(title, &[("name", Arg::Str(&name))]),
+        lines,
+        submit_label: catalog.tr(submit, &[]),
     }
 }
 
@@ -107,7 +126,10 @@ pub fn submission(state: &DisruptState, view: &UiView<'_>) -> Result<Submission,
     }
     Ok(Submission {
         kind: kinds::DISRUPTION,
-        payload: json!({ "object": state.object.0, "cause": "forced" }),
+        payload: json!({
+            "object": state.object.0,
+            "cause": if state.destroy { "destroy" } else { "forced" },
+        }),
         timing: when::resolve(&state.when, view)?,
     })
 }

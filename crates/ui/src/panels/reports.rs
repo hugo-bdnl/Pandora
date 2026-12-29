@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use pandora_events::EventEnvelope;
-use pandora_i18n::keys::{events as event_keys, system as tx, ui};
+use pandora_i18n::keys::{events as event_keys, supernova as supernova_keys, system as tx, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::EventId;
 use serde_json::Value;
@@ -26,7 +26,8 @@ use crate::ui::UiView;
 
 /// Types d'événement qui rendent toujours un rapport, et le titre de celui-ci : sans eux, un rapport perdu ne se saurait
 /// pas. Un autre type n'est listé que tant que son rapport est gardé, sans code propre.
-const ALWAYS_REPORTED: [(&str, &str); 6] = [
+const ALWAYS_REPORTED: [(&str, &str); 7] = [
+    (kinds::SUPERNOVA, supernova_keys::REPORT),
     (kinds::DISRUPTION, event_keys::REPORT_DISRUPTION),
     (KIND_IMPACT, event_keys::REPORT_IMPACT),
     (KIND_TIDAL_WARNING, event_keys::REPORT_TIDAL),

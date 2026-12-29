@@ -15,6 +15,8 @@ pub mod marker_labels;
 pub mod names;
 pub mod panels;
 pub mod planet_mass;
+pub mod remnant;
+pub mod supernova;
 pub mod ui;
 
 pub use advance::{AdvanceFeed, AdvanceProgress, Estimates, Wait};
@@ -28,6 +30,7 @@ pub use map_coverage::{MapCoverage, MapCoverages};
 pub use marker_labels::MarkerAnchor;
 pub use names::{BodyNames, MoonNames, body_names, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
+pub use supernova::{Request as SupernovaRequest, SupernovaFeed};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 
 #[cfg(test)]

@@ -17,6 +17,8 @@ pub enum TintClass {
     Gas,
     /// Amas de débris : gris neutre, jamais de surface générée.
     Debris,
+    /// Trou noir : ne renvoie rien, jamais de surface générée (CA-244).
+    BlackHole,
 }
 
 impl TintClass {
@@ -29,7 +31,7 @@ impl TintClass {
             Self::Ice => [0.93, 1.01, 1.10],
             // Beige.
             Self::Gas => [1.10, 0.99, 0.82],
-            Self::Debris => [1.0, 1.0, 1.0],
+            Self::Debris | Self::BlackHole => [1.0, 1.0, 1.0],
         }
     }
 }
@@ -47,6 +49,14 @@ impl Tint {
         Self {
             class: TintClass::Debris,
             bond_albedo: DEBRIS_CLUSTER_GREY_REFLECTANCE,
+        }
+    }
+
+    /// Disque noir d'un trou noir : réflectance nulle. La lumière déviée n'est pas modélisée (E2.4).
+    pub fn black_hole() -> Self {
+        Self {
+            class: TintClass::BlackHole,
+            bond_albedo: 0.0,
         }
     }
 

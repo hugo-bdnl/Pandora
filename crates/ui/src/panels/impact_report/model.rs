@@ -2,12 +2,12 @@
 //! mentions, tout déjà traduit. Les nombres sont formatés par `format` ; aucun littéral n'est écrit ici.
 
 use pandora_events::{EventEnvelope, Report};
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{supernova as tx, ui};
 use pandora_i18n::{Arg, Catalog};
-use pandora_model::{BadgeKind, EventId, ObjectId};
+use pandora_model::{BadgeKind, EventId, ObjectId, Unit};
 
 use crate::event_index::KIND_IMPACT;
-use crate::format::{DetailCtx, badge, detail, display_unit_of, format_value};
+use crate::format::{DetailCtx, badge, detail, display_unit_of, fixed, format_value};
 use crate::names::{display_name, party_name};
 use crate::panels::events::journal::utc_text;
 use crate::ui::UiView;
@@ -35,6 +35,16 @@ pub struct ReportModel {
     pub parties: Option<String>,
     pub rows: Vec<ReportRow>,
     pub warnings: Vec<String>,
+}
+
+/// « 13,56 fois le Soleil » depuis un paramètre gravitationnel.
+fn solar_masses_text(gm_m3_per_s2: f64, view: &UiView<'_>, catalog: &Catalog) -> String {
+    let sun = view.g_m3_per_kg_s2 * view.event_limits.solar_mass_kg;
+    if sun.is_nan() || sun <= 0.0 {
+        return crate::format::MISSING.to_owned();
+    }
+    let value = fixed(gm_m3_per_s2 / sun, 2, catalog.lang());
+    catalog.tr(tx::SOLAR_MASSES, &[("value", Arg::Str(&value))])
 }
 
 /// « Projectile : …, cible : … » d'un événement d'impact. L'enveloppe est passée par l'appelant : le bandeau ne relit
@@ -82,7 +92,11 @@ pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catal
         .iter()
         .map(|(key, q)| ReportRow {
             label: catalog.tr(&key.0, &[]),
-            value: format_value(q.value_si, display_unit_of(q.unit, &key.0), lang),
+            value: match q.unit {
+                // Une masse est portée par son paramètre gravitationnel : elle se lit en masses solaires.
+                Unit::M3PerS2 => solar_masses_text(q.value_si, view, catalog),
+                unit => format_value(q.value_si, display_unit_of(unit, &key.0), lang),
+            },
             kind: q.provenance.badge(),
             badge: catalog.tr(badge(&q.provenance), &[]),
             detail: detail(&q.provenance, &ctx),

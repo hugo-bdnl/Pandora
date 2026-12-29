@@ -12,6 +12,7 @@ pub mod notices;
 pub mod precision;
 pub mod reports;
 pub mod search;
+pub mod supernova_report;
 pub mod system_report;
 pub mod time;
 pub mod view;

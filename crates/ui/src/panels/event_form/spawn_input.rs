@@ -6,6 +6,7 @@ use pandora_model::{ObjectId, PropertyKey, RegionId, keys};
 
 use crate::creator::units::{AU_M, DEG_RAD, KM_M};
 use crate::events_view::SpawnKindView;
+use crate::remnant::is_star_or_remnant;
 use crate::ui::UiView;
 
 use super::creator::input_text;
@@ -22,7 +23,6 @@ const BELT_DISTANCE_AU: f64 = 2.7;
 /// Obliquité de l'écliptique J2000, seconde d'arc (`pandora_sim::constants`, JPL) : l'orbite proposée est dans
 /// l'écliptique, le repère de la région est équatorial (ICRF).
 const OBLIQUITY_ARCSEC: f64 = 84_381.448;
-const STAR_CATEGORY: &str = "star";
 
 /// Texte d'une valeur SI dans l'unité de facteur `factor`.
 pub(super) fn shown(value_si: f64, factor: f64, digits: usize) -> String {
@@ -57,16 +57,14 @@ pub(super) fn radius_unit(kind: SpawnKindView) -> (&'static str, f64) {
 }
 
 fn is_star(view: &UiView<'_>, id: ObjectId) -> bool {
-    view.objects
-        .get(id)
-        .is_some_and(|o| o.category.0 == STAR_CATEGORY)
+    view.objects.get(id).is_some_and(is_star_or_remnant)
 }
 
-/// `GM` de la première étoile de la région.
+/// `GM` de la première étoile, ou de son reste, de la région.
 fn star_gm(view: &UiView<'_>, region: Option<RegionId>) -> Option<f64> {
     view.objects
         .iter()
-        .find(|o| o.category.0 == STAR_CATEGORY && Some(o.region) == region)
+        .find(|o| is_star_or_remnant(o) && Some(o.region) == region)
         .and_then(|o| o.properties.get(&PropertyKey::new(keys::GM)))
         .map(|q| q.value_si)
         .filter(|gm| gm.is_finite() && *gm > 0.0)

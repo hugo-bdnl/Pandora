@@ -181,6 +181,20 @@ pub fn display_unit_of(unit: Unit, key: &str) -> DisplayUnit {
 }
 
 /// Valeur à `REPORT_DIGITS` chiffres significatifs en notation fixe (pas de décimale au-delà de 3 chiffres entiers).
+pub(crate) fn significant(value: f64, digits: usize, lang: Lang) -> String {
+    let exponent = rounded_exponent(value, digits);
+    let decimals = (digits as i32 - 1 - exponent).max(0) as usize;
+    // Plus de chiffres entiers que `digits` : l'arrondi porte aussi sur les unités.
+    let beyond = exponent + 1 - digits as i32;
+    let value = if beyond > 0 {
+        let step = 10_f64.powi(beyond);
+        (value / step).round() * step
+    } else {
+        value
+    };
+    fixed(value, decimals, lang)
+}
+
 fn significant_fixed(value: f64, lang: Lang) -> String {
     let exponent = rounded_exponent(value, REPORT_DIGITS);
     let decimals = (REPORT_DIGITS as i32 - 1 - exponent).max(0) as usize;

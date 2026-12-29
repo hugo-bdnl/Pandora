@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use pandora_events::{Report, SystemReport};
 use pandora_i18n::Catalog;
-use pandora_i18n::keys::{events as event_keys, ui};
+use pandora_i18n::keys::{events as event_keys, supernova as supernova_keys, ui};
 use pandora_model::EventId;
 
 pub(crate) use self::model::parties;
@@ -23,6 +23,7 @@ pub use self::model::{ReportModel, ReportRow, model};
 use crate::command::UiCommand;
 use crate::event_index::EventIndex;
 use crate::panels::event_form::ImpactWatch;
+use crate::panels::supernova_report;
 use crate::panels::system_report::{self, state::SystemState};
 use crate::panels::{events, inspector};
 use crate::ui::UiView;
@@ -72,6 +73,10 @@ impl ReportsState {
     fn ingest(&mut self, index: &EventIndex, view: &UiView<'_>) {
         let mut latest: BTreeMap<EventId, &Report> = BTreeMap::new();
         for notice in view.notices {
+            // Vu au journal une fois, puis absent : l'événement a été annulé, sa ligne s'en va (rapport ou non).
+            if let Some(id) = notice.event.filter(|id| index.contains(*id)) {
+                self.known.insert(id);
+            }
             if let (Some(report), Some(id)) = (&notice.report, notice.event) {
                 latest.insert(id, report);
             }
@@ -277,7 +282,7 @@ fn draw(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) -> bool {
     ui.button(catalog.tr(ui::REPORT_CLOSE, &[])).clicked()
 }
 
-fn heading(ui: &mut egui::Ui, m: &ReportModel) {
+pub(crate) fn heading(ui: &mut egui::Ui, m: &ReportModel) {
     if let Some(parties) = &m.parties {
         ui.strong(parties);
     }
@@ -286,6 +291,15 @@ fn heading(ui: &mut egui::Ui, m: &ReportModel) {
 
 /// Grandeurs de l'événement, leurs sources et ses mentions.
 fn quantities(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) {
+    values(ui, m, catalog);
+    if !m.warnings.is_empty() {
+        ui.separator();
+        warnings(ui, m, catalog);
+    }
+}
+
+/// Grandeurs de l'événement et leurs sources.
+pub(crate) fn values(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) {
     if !m.rows.is_empty() {
         egui::Grid::new(("ui-report-grid", m.event.0))
             .num_columns(3)
@@ -316,12 +330,12 @@ fn quantities(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) {
                 }
             });
     }
-    if !m.warnings.is_empty() {
-        ui.separator();
-        ui.strong(catalog.tr(ui::REPORT_WARNINGS, &[]));
-        for warning in &m.warnings {
-            ui.label(format!("• {warning}"));
-        }
+}
+
+pub(crate) fn warnings(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) {
+    ui.strong(catalog.tr(ui::REPORT_WARNINGS, &[]));
+    for warning in &m.warnings {
+        ui.label(format!("• {warning}"));
     }
 }
 
@@ -344,6 +358,13 @@ pub fn show(
     let m = model(id, report, view, catalog);
     let mut open = true;
     let mut close = false;
+    if report.title.0 == supernova_keys::REPORT {
+        let system = report.system.as_ref();
+        if supernova_report::window(ctx, &mut state.system, &m, system, view, catalog) {
+            state.close();
+        }
+        return Vec::new();
+    }
     if let Some(report) = &report.system {
         let above = |ui: &mut egui::Ui| quantities(ui, &m, catalog);
         let frame = |ui: &mut egui::Ui| heading(ui, &m);

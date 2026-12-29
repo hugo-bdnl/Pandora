@@ -25,6 +25,7 @@ use crate::panels::events::journal::creation_key;
 use crate::panels::inspector_creator;
 use crate::panels::precision;
 use crate::planet_mass::PlanetMass;
+use crate::remnant;
 use crate::ui::UiView;
 
 /// Marque d'un état qui n'est pas celui de la date affichée.
@@ -75,6 +76,10 @@ pub struct InspectorModel {
     pub aim_label: String,
     /// « Forcer la rupture… » : posé quand l'hôte l'offre pour cet astre.
     pub disrupt_label: Option<String>,
+    /// « Forcer une supernova… » : posé quand l'hôte l'offre pour cette étoile.
+    pub supernova_label: Option<String>,
+    /// « Détruire… » : astre cité par une supernova (PO-9).
+    pub destroy_label: Option<String>,
     /// Précision annoncée après 2076 (CA-224) ; vide jusque-là.
     pub precision: Vec<String>,
     /// Limites du modèle et de l'éclairage (TX-11, TX-16).
@@ -137,6 +142,8 @@ pub fn rows_with(
         remove_label: catalog.tr(ui::INSPECTOR_REMOVE, &[]),
         aim_label: catalog.tr(ui::INSPECTOR_AIM, &[]),
         disrupt_label: None,
+        supernova_label: None,
+        destroy_label: None,
         rows: [
             Some(name_row(object, &ctx)),
             Some(mass_row(
@@ -163,7 +170,8 @@ pub fn rows_with(
     if is_cluster(object) {
         return Some(cluster_marks(model, object, catalog));
     }
-    Some(inspector_creator::complete(model, view, object, body, &ctx))
+    let model = inspector_creator::complete(model, view, object, body, &ctx);
+    Some(remnant::complete(model, view, object, &ctx))
 }
 
 /// Un amas de débris : TX-41, et TX-45 sur son nom s'il est « hors modèle ». Ni astre du créateur, ni température.
@@ -650,6 +658,16 @@ fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel, catalog: &Catalog) {
             && tx29(ui.button(label), catalog).clicked()
         {
             request_open(ui.ctx(), FormRequest::Disrupt(model.object));
+        }
+        if let Some(label) = &model.supernova_label
+            && tx29(ui.button(label), catalog).clicked()
+        {
+            request_open(ui.ctx(), FormRequest::Supernova(model.object));
+        }
+        if let Some(label) = &model.destroy_label
+            && tx29(ui.button(label), catalog).clicked()
+        {
+            request_open(ui.ctx(), FormRequest::Destroy(model.object));
         }
     });
 }

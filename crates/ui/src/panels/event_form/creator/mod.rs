@@ -21,6 +21,7 @@ use crate::creator::{
     BodyInfo, CentreChoice, CreatorEvaluation, CreatorKind, CurrentAnswer, Draft, Linked,
     LinkedMap, PlaneChoice,
 };
+use crate::remnant::is_star_or_remnant;
 use crate::ui::UiView;
 
 use super::modify::FrameChoice;
@@ -250,9 +251,7 @@ fn is_massive(view: &UiView<'_>, object: &Object) -> bool {
 }
 
 fn is_star(view: &UiView<'_>, id: ObjectId) -> bool {
-    view.objects
-        .get(id)
-        .is_some_and(|o| o.category.0 == STAR_CATEGORY)
+    view.objects.get(id).is_some_and(is_star_or_remnant)
 }
 
 /// L'étoile d'une région : son primaire, sinon sa première étoile, sinon son premier corps massif.
@@ -265,11 +264,7 @@ fn star_of_region(view: &UiView<'_>, region: RegionId) -> Option<ObjectId> {
         .filter(|id| view.objects.get(*id).is_some());
     let in_region = || view.objects.iter().filter(move |o| o.region == region);
     primary
-        .or_else(|| {
-            in_region()
-                .find(|o| o.category.0 == STAR_CATEGORY)
-                .map(|o| o.id)
-        })
+        .or_else(|| in_region().find(|o| is_star_or_remnant(o)).map(|o| o.id))
         .or_else(|| in_region().find(|o| is_massive(view, o)).map(|o| o.id))
 }
 
@@ -280,7 +275,7 @@ fn default_centre(view: &UiView<'_>) -> Option<ObjectId> {
         _ => None,
     };
     let of_selection = selected.and_then(|o| {
-        if o.category.0 == STAR_CATEGORY {
+        if is_star_or_remnant(o) {
             Some(o.id)
         } else {
             (o.region != SOLAR_SYSTEM)
@@ -291,7 +286,7 @@ fn default_centre(view: &UiView<'_>) -> Option<ObjectId> {
     of_selection.or_else(|| {
         view.objects
             .iter()
-            .find(|o| o.category.0 == STAR_CATEGORY)
+            .find(|o| is_star_or_remnant(o))
             .or_else(|| view.objects.iter().find(|o| is_massive(view, o)))
             .map(|o| o.id)
     })

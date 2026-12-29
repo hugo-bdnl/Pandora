@@ -6,7 +6,7 @@ use std::sync::Arc;
 use egui_commonmark::CommonMarkCache;
 use pandora_data::StarRecord;
 use pandora_events::{EventLog, Report, SystemReport};
-use pandora_i18n::keys::{disruption as disruption_keys, ui};
+use pandora_i18n::keys::{disruption as disruption_keys, supernova as supernova_keys, ui};
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
     CategoryRegistry, EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState, Selection,
@@ -27,8 +27,9 @@ use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::reports::{self, ReportsPanelState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
-use crate::panels::{credits, file_menu, inspector, notices, time};
+use crate::panels::{credits, file_menu, inspector, notices, supernova_report, time};
 use crate::planet_mass::PlanetMasses;
+use crate::supernova::{Request as SupernovaRequest, SupernovaFeed};
 
 /// Étoile sélectionnée : source via `record.source` (EF-44).
 #[derive(Debug, Clone, Copy)]
@@ -303,6 +304,21 @@ impl Ui {
     /// Astre dont le formulaire « Forcer la rupture » attend la prévision.
     pub fn disruption_target(&self) -> Option<ObjectId> {
         self.form.disruption_target()
+    }
+
+    /// Le formulaire ouvert demande-t-il la prévision d'un « Détruire » ?
+    pub fn disruption_destroys(&self) -> bool {
+        self.form.disruption_destroys()
+    }
+
+    /// Ce que l'hôte sait de la supernova : étoile qui l'offre, prévision. Avant `frame`.
+    pub fn set_supernova_feed(&mut self, feed: SupernovaFeed) {
+        self.form.set_supernova_feed(feed);
+    }
+
+    /// Ce que le formulaire « Forcer une supernova » demande au moteur.
+    pub fn supernova_request(&self, speed_max_m_per_s: f64) -> Option<SupernovaRequest> {
+        self.form.supernova_request(speed_max_m_per_s)
     }
 
     /// Date d'arrivée dont le formulaire « Avancer… » attend l'estimation (après `frame`).
@@ -610,11 +626,10 @@ impl Ui {
     }
 
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        // La ligne d'un rapport dont l'événement a quitté le journal n'aurait plus rien à ouvrir.
+        // La ligne d'un événement qui a quitté le journal (annulé) ne dit plus rien de vrai, rapport ou non.
         let gone = view.notices.iter().filter(|n| {
-            n.report.is_some()
-                && n.event
-                    .is_some_and(|id| self.reports.is_gone(id, &self.events))
+            n.event
+                .is_some_and(|id| self.reports.is_gone(id, &self.events))
         });
         let hidden: Vec<HostNoticeView> = self.dismissed.iter().chain(gone).cloned().collect();
         let rows = notices::rows_indexed(view, &self.events, &hidden, &self.catalog);
@@ -644,8 +659,12 @@ impl Ui {
             [placement.left, TOP_BAR_HEIGHT + MARGIN],
             |ui| {
                 ui.set_width(placement.width);
+                let height = ctx.content_rect().height() * NOTICES_HEIGHT_SHARE;
                 egui::ScrollArea::vertical()
-                    .max_height(ctx.content_rect().height() * NOTICES_HEIGHT_SHARE)
+                    .max_height(height)
+                    // Sans cela, la zone garde la hauteur de l'image précédente : une ligne ajoutée sous une ligne
+                    // de trois lignes était rognée.
+                    .min_scrolled_height(height)
                     .show(ui, |ui| notices::show(ui, &rows, &self.catalog))
                     .inner
             },
@@ -661,6 +680,17 @@ impl Ui {
         };
         if self.form.disruption_offered() == Some(model.object) {
             model.disrupt_label = Some(self.catalog.tr(disruption_keys::BUTTON, &[]));
+        }
+        if self.form.supernova_offered() == Some(model.object) {
+            model.supernova_label = Some(self.catalog.tr(supernova_keys::BUTTON, &[]));
+        }
+        if self.form.out_of_reach() == Some(model.object) {
+            model
+                .notes
+                .push(self.catalog.tr(supernova_keys::BEYOND_ZONE, &[]));
+        }
+        if supernova_report::cited_by_supernova(view, model.object) {
+            model.destroy_label = Some(self.catalog.tr(supernova_keys::DESTROY, &[]));
         }
         let height =
             (ctx.content_rect().height() - INSPECTOR_BOTTOM_RESERVE).max(INSPECTOR_MIN_HEIGHT);

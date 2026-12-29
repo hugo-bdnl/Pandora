@@ -54,6 +54,8 @@ impl BodyRank {
     pub fn of_category(category: &str) -> Self {
         match category {
             "planet" => Self::Planet,
+            // Un reste garde le rang de l'étoile dont il vient.
+            "neutron_star" | "black_hole" => Self::of_category("star"),
             "moon" => Self::Moon,
             _ => Self::Other,
         }

@@ -17,6 +17,7 @@ use crate::creator_eval::{
 };
 use crate::creator_preview::OrbitPreview;
 use crate::disruption_host::DisruptionHost;
+use crate::supernova_host::SupernovaHost;
 
 /// Quand le temps défile ou que le monde avance, une saisie inchangée est réévaluée au plus à cette période.
 const REFRESH: Duration = Duration::from_millis(250);
@@ -106,6 +107,7 @@ pub struct CreatorHost {
     lost: bool,
     /// « Forcer la rupture » : offre et prévision, fournies avec le reste de ce que l'image reçoit.
     disruption: DisruptionHost,
+    supernova: SupernovaHost,
     registries: Option<Arc<Registries>>,
 }
 
@@ -132,6 +134,7 @@ impl CreatorHost {
             lit: None,
             lost: false,
             disruption: DisruptionHost::default(),
+            supernova: SupernovaHost::default(),
             registries: Some(kept),
         }
     }
@@ -152,6 +155,7 @@ impl CreatorHost {
             lit: None,
             lost: false,
             disruption: DisruptionHost::default(),
+            supernova: SupernovaHost::default(),
             registries: None,
         }
     }
@@ -213,6 +217,8 @@ impl CreatorHost {
         if let Some(registries) = &self.registries {
             let selected = input.selected_object();
             self.disruption
+                .before_ui(ui, input.view.as_ref(), selected, registries, input.t_tdb_s);
+            self.supernova
                 .before_ui(ui, input.view.as_ref(), selected, registries, input.t_tdb_s);
         }
         ui.set_feed(HostFeed {

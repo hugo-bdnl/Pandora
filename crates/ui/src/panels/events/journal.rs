@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use pandora_events::{EventEnvelope, EventKey, EventOrigin};
-use pandora_i18n::keys::{disruption, events as ev, ui};
+use pandora_i18n::keys::{disruption, events as ev, supernova as sn, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{BadgeKind, EventId, ObjectId};
 use serde_json::Value;
@@ -237,7 +237,7 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
         },
     };
     match env.kind.0.as_str() {
-        kinds::MODIFY_BODY | kinds::REMOVE_BODY | kinds::DISRUPTION => {
+        kinds::MODIFY_BODY | kinds::REMOVE_BODY | kinds::DISRUPTION | kinds::SUPERNOVA => {
             named(u64_field(p, "object"))
         }
         KIND_IMPACT => named(u64_field(p, "target")),
@@ -415,26 +415,36 @@ pub struct RowText {
     pub historical_hint: Option<String>,
     /// Bulle d'aide d'un événement de la simulation, qui renvoie à sa cause.
     pub cancel_hint: Option<String>,
-    /// Rupture « hors modèle » appliquée : marque courte et sa phrase (TX-45).
+    /// Rupture ou supernova appliquée et marquée (TX-44, TX-45) : marque courte et sa phrase.
     pub off_model: Option<(String, String)>,
 }
 
 /// Le moteur écrit `record` à l'application : il ne se lit que pour un événement appliqué, et à l'image, car la charge
-/// utile change sans que l'identité de l'événement change.
-fn off_model_mark(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> Option<(String, String)> {
-    if row.kind != kinds::DISRUPTION || status_of(row, view) != Status::Applied {
+/// utile change sans que l'identité de l'événement change. Rupture « hors modèle » ; supernova « hors modèle » ou
+/// « avancée par vous » (EF-59) : la marque courte et sa phrase.
+fn model_mark(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> Option<(String, String)> {
+    let supernova = row.kind == kinds::SUPERNOVA;
+    if !(supernova || row.kind == kinds::DISRUPTION) || status_of(row, view) != Status::Applied {
         return None;
     }
     let envelope = view.event_log.iter().nth(row.number.checked_sub(1)?)?;
-    envelope
-        .payload
-        .pointer("/record/off_model")
-        .and_then(Value::as_bool)
-        .filter(|off| *off)?;
-    Some((
-        catalog.tr(disruption::OFF_MODEL_SHORT, &[]),
-        catalog.tr(ev::WARNING_DISRUPTION_OFF_MODEL, &[]),
-    ))
+    let field = |path: &str| envelope.payload.pointer(path);
+    let (short, long) = if supernova {
+        match field("/record/mark").and_then(Value::as_str)? {
+            "off-model" => (disruption::OFF_MODEL_SHORT, sn::OFF_MODEL),
+            "advanced-by-you" => (sn::ADVANCED_SHORT, sn::ADVANCED),
+            _ => return None,
+        }
+    } else {
+        field("/record/off_model")
+            .and_then(Value::as_bool)
+            .filter(|off| *off)?;
+        (
+            disruption::OFF_MODEL_SHORT,
+            ev::WARNING_DISRUPTION_OFF_MODEL,
+        )
+    };
+    Some((catalog.tr(short, &[]), catalog.tr(long, &[])))
 }
 
 fn skip_texts(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> (String, Option<String>) {
@@ -494,7 +504,7 @@ pub fn row_text(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> RowText {
         historical: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL, &[])),
         historical_hint: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL_HINT, &[])),
         cancel_hint: (!user).then(|| catalog.tr(ui::JOURNAL_CANCEL_CAUSE_HINT, &[])),
-        off_model: off_model_mark(row, view, catalog),
+        off_model: model_mark(row, view, catalog),
     }
 }
 

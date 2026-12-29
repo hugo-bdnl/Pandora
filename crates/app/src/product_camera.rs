@@ -89,7 +89,7 @@ pub fn nav_targets_with(
                     o.horizons_id.as_deref(),
                     real.map_or(o.radius_m, |s| s.equatorial_m),
                 ),
-                is_light_source: o.emission.is_some(),
+                is_light_source: render_emission(o).is_some(),
                 shape: drawn.map(|s| pandora_navigation::Oblate {
                     equatorial_m: s.equatorial_m,
                     polar_m: s.polar_m(),

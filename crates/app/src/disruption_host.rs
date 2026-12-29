@@ -15,26 +15,33 @@ use crate::creator_eval::with_context;
 /// date changent, et seulement tant que le formulaire est ouvert.
 #[derive(Default)]
 pub struct DisruptionHost {
-    cached: Option<(Weak<PublishView>, u64, Forecast)>,
+    cached: Option<(Weak<PublishView>, u64, bool, Forecast)>,
 }
 
 impl DisruptionHost {
     fn forecast_of(
         &mut self,
         object: ObjectId,
+        destroy: bool,
         view: &Arc<PublishView>,
         registries: &Arc<Registries>,
         t_tdb_s: f64,
     ) -> Forecast {
-        if let Some((held, t, known)) = &self.cached
+        if let Some((held, t, held_destroy, known)) = &self.cached
             && held.ptr_eq(&Arc::downgrade(view))
             && *t == t_tdb_s.to_bits()
             && known.object == object
+            && *held_destroy == destroy
         {
             return *known;
         }
+        let cause = if destroy {
+            Cause::Destroy
+        } else {
+            Cause::Forced
+        };
         let outcome = with_context(view, registries, t_tdb_s, |ctx| {
-            forecast(ctx, object, Cause::Forced)
+            forecast(ctx, object, cause)
         });
         let next = Forecast {
             object,
@@ -51,7 +58,7 @@ impl DisruptionHost {
                     }
                 }),
         };
-        self.cached = Some((Arc::downgrade(view), t_tdb_s.to_bits(), next));
+        self.cached = Some((Arc::downgrade(view), t_tdb_s.to_bits(), destroy, next));
         next
     }
 
@@ -67,9 +74,10 @@ impl DisruptionHost {
     ) {
         let offered = view
             .and_then(|v| selected.filter(|id| v.objects().get(*id).is_some_and(is_disruptable)));
-        let forecast = view
-            .zip(ui.disruption_target())
-            .map(|(v, object)| self.forecast_of(object, v, registries, t_tdb_s));
+        let forecast = view.zip(ui.disruption_target()).map(|(v, object)| {
+            let destroy = ui.disruption_destroys();
+            self.forecast_of(object, destroy, v, registries, t_tdb_s)
+        });
         ui.set_disruption_feed(DisruptionFeed { offered, forecast });
     }
 }

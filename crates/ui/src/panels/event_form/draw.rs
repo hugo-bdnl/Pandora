@@ -352,6 +352,7 @@ pub fn window(
         Form::Fidelity(_) => catalog.tr(ui::FORM_TITLE_FIDELITY, &[]),
         Form::Advance(_) => catalog.tr(ui::ADVANCE_TITLE, &[]),
         Form::Disrupt(s) => super::disrupt::model(s, view, catalog).title,
+        Form::Supernova(s) => super::supernova::model(s, view, catalog).title,
         Form::Creator(_) => return Action::None,
     };
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
@@ -374,6 +375,7 @@ pub fn window(
                 Form::Fidelity(s) => draw_fidelity(ui, pane, s, view, catalog),
                 Form::Advance(s) => super::advance::draw(ui, pane, s, view, catalog),
                 Form::Disrupt(s) => super::disrupt::draw(ui, pane, s, view, catalog),
+                Form::Supernova(s) => super::supernova::draw(ui, pane, s, view, catalog),
                 Form::Creator(_) => {}
             }
         },
@@ -474,7 +476,11 @@ fn live_errors(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> Vec<String>
                 .collect()
         }
         // Le refus du créateur s'affiche au-dessus des boutons : il est calculé par l'hôte.
-        Form::Remove(_) | Form::Fidelity(_) | Form::Creator(_) | Form::Disrupt(_) => Vec::new(),
+        Form::Remove(_)
+        | Form::Fidelity(_)
+        | Form::Creator(_)
+        | Form::Disrupt(_)
+        | Form::Supernova(_) => Vec::new(),
     }
 }
 
@@ -487,6 +493,7 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
         Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
         Form::Advance(_) => catalog.tr(ui::ADVANCE_SUBMIT, &[]),
         Form::Disrupt(s) => super::disrupt::model(s, view, catalog).submit_label,
+        Form::Supernova(s) => super::supernova::model(s, view, catalog).submit_label,
     };
     (primary, cancel)
 }
