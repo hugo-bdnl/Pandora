@@ -3,7 +3,7 @@
 //! les valeurs `chosen_*` ne partent que si l'utilisateur les a modifiées.
 
 use pandora_i18n::keys::{disruption as dtx, events as ev, supernova as tx, world};
-use pandora_i18n::{Arg, Catalog};
+use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::ObjectId;
 use serde_json::json;
 
@@ -70,18 +70,23 @@ impl SupernovaState {
         self.forecast.as_ref().and_then(|f| f.outcome.as_ref().ok())
     }
 
-    /// Les textes du tirage, tels qu'ils préremplissent les champs.
-    fn drawn_texts(&self) -> (String, [String; 3]) {
-        let lang = pandora_i18n::Lang::En;
-        let speed = self.drawn.speed_m_per_s.map_or_else(String::new, |v| {
-            fixed(v / M_PER_KM, SPEED_DECIMALS, lang).replace(',', "")
-        });
-        let direction = std::array::from_fn(|i| {
-            self.drawn
-                .direction
-                .map_or_else(String::new, |d| fixed(d[i], DIRECTION_DECIMALS, lang))
-        });
-        (speed, direction)
+    /// Les textes du tirage, tels qu'ils préremplissent les champs : virgule décimale en français.
+    fn drawn_texts(&self, lang: Lang) -> (String, [String; 3]) {
+        let text = |value: Option<f64>, decimals| {
+            let plain = value.map_or_else(String::new, |v| {
+                fixed(v, decimals, Lang::En).replace(',', "")
+            });
+            match lang {
+                Lang::Fr => plain.replace('.', ","),
+                Lang::En => plain,
+            }
+        };
+        let speed = self.drawn.speed_m_per_s.map(|v| v / M_PER_KM);
+        let direction = self.drawn.direction;
+        (
+            text(speed, SPEED_DECIMALS),
+            std::array::from_fn(|i| text(direction.map(|d| d[i]), DIRECTION_DECIMALS)),
+        )
     }
 
     /// Vitesse modifiée, m/s ; `None` : laissée au tirage.
@@ -394,7 +399,7 @@ fn kick_section(
     view: &UiView<'_>,
     catalog: &Catalog,
 ) {
-    let (speed, direction) = state.drawn_texts();
+    let (speed, direction) = state.drawn_texts(catalog.lang());
     ui.strong(catalog.tr(tx::KICK_HEADING, &[]));
     ui.weak(catalog.tr(tx::KICK_HINT, &[]));
     speed_row(ui, pane, state, &speed, catalog);

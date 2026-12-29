@@ -663,3 +663,24 @@ fn bodies_are_placed_around_a_remnant_as_around_its_star() {
         assert_eq!(proposed(&scene), star, "{category}");
     }
 }
+
+/// Vu en vrai le 2026-12-29 : les champs préremplis gardaient le point décimal en français.
+#[test]
+fn the_drawn_speed_follows_the_language() {
+    use egui::accesskit::Role;
+    for (lang, label, expected) in [(Lang::Fr, "Vitesse", "256,8"), (Lang::En, "Speed", "256.8")] {
+        let mut scene = Scene::reference();
+        scene.events.limits.speed_max_m_per_s = SPEED_LIMIT;
+        let mut h = kit::harness(&scene, Some(SUN), |_| {});
+        h.state_mut().ui = pandora_ui::Ui::new(catalog(lang));
+        pandora_ui::panels::event_form::request_open(&h.ctx, FormRequest::Supernova(SUN));
+        h.run();
+        for _ in 0..3 {
+            host_answers(&mut h);
+            h.run();
+        }
+        let field = h.get_by_role_and_label(Role::TextInput, label);
+        let shown = egui_kittest::kittest::NodeT::accesskit_node(&field).value();
+        assert_eq!(shown.as_deref(), Some(expected));
+    }
+}

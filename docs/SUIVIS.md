@@ -333,3 +333,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Pluton, énergie reçue** : le magasin lui donne le GM de son système (975,5 contre 869,3 km³/s²), rapport 1,26 fois trop bas ; mention fausse entre 667 et 749 au seulement.
 - **Planètes sous une étoile à neutrons** : l'exposition automatique les montre comme sous un clair de Lune (~0,2 lux à 1 au), alors qu'EVA § 1.8 les dit presque noires. Gardé (l'œil s'adapte aussi) ; à revoir avec l'owner si l'image le trompe.
 - **Caméra en mode Suivi, plusieurs étoiles** : si le Soleil disparaît ou devient trou noir, la source suivie change et la caméra pivoterait d'un coup (`navigation/src/orbit.rs`, lu, non testé).
+- **Bandeau, « Événement N appliqué. »** : après un nouvel événement, les lignes déjà fermées des événements précédents reviennent 8 s (vu en vrai le 2026-12-29). Avec la ligne d'une avance (lot A1.5), à retirer ensemble (`ui-dev`).
+- **Formulaire « Modifier », Soleil** : « = 1 masses solaires », pluriel fautif.
