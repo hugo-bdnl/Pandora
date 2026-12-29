@@ -41,6 +41,13 @@ pub(super) struct Frozen {
     pub near_tdb_s: Option<f64>,
 }
 
+/// Global entrelacé à un instant : positions, vitesses et GM de tous ses corps.
+struct GlobalArrays {
+    pos: Vec<f64>,
+    vel: Vec<f64>,
+    gm: Vec<f64>,
+}
+
 impl<I: Integrator> NBodyRegion<I> {
     pub(super) fn park_test_masses(&mut self, locals: &[usize]) -> Result<(), WorldError> {
         let mut removed = Vec::with_capacity(locals.len());
@@ -147,19 +154,23 @@ impl<I: Integrator> NBodyRegion<I> {
         Ok(())
     }
 
-    /// Positions et GM du global à `t` (et non à son instant de production, en avance d'une durée qui dépend de
+    /// Positions, vitesses et GM du global à `t` (et non à son instant de production, en avance d'une durée qui dépend de
     /// l'historique).
-    fn global_arrays_at(&self, t_tdb_s: f64) -> Result<(Vec<f64>, Vec<f64>), WorldError> {
+    fn global_arrays_at(&self, t_tdb_s: f64) -> Result<GlobalArrays, WorldError> {
         let bodies = self.massive.state().bodies;
         let mut pos = Vec::with_capacity(3 * bodies.len());
+        let mut vel = Vec::with_capacity(3 * bodies.len());
         for i in 0..bodies.len() {
-            pos.extend(self.massive_state(i, t_tdb_s)?.position_m);
+            let state = self.massive_state(i, t_tdb_s)?;
+            pos.extend(state.position_m);
+            vel.extend(state.velocity_m_per_s);
         }
-        Ok((pos, bodies.iter().map(|b| b.gm_m3_per_s2).collect()))
+        let gm = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
+        Ok(GlobalArrays { pos, vel, gm })
     }
 
     /// Un critère de hiérarchie d'ADR-0029 (dont l'intrusion) est-il vrai pour ce système figé face au global donné ?
-    fn breaks(&self, f: &Frozen, pos: &[f64], gm: &[f64]) -> bool {
+    fn breaks(&self, f: &Frozen, global: &GlobalArrays) -> bool {
         let watch = HierarchyWatch {
             hill_fraction: HILL_FRACTION,
             sun: self.propagator.config().primary,
@@ -169,9 +180,10 @@ impl<I: Integrator> NBodyRegion<I> {
             &f.gm,
             f.rho_m.as_flattened(),
             f.drho_m_per_s.as_flattened(),
-            pos,
-            gm,
+            &global.pos,
+            &global.gm,
             f.live.barycentre,
+            |j| std::array::from_fn(|c| global.vel[3 * j + c]),
         )
         .is_some()
     }
@@ -181,12 +193,10 @@ impl<I: Integrator> NBodyRegion<I> {
         if self.subs.as_ref().is_none_or(|s| s.frozen.is_empty()) {
             return Ok(());
         }
-        let (pos, gm) = self.global_arrays_at(t_tdb_s)?;
+        let global = self.global_arrays_at(t_tdb_s)?;
         let due: Vec<usize> = self.subs.as_ref().map_or_else(Vec::new, |s| {
             (0..s.frozen.len())
-                .filter(|&k| {
-                    s.frozen[k].wake_tdb_s.is_none() && self.breaks(&s.frozen[k], &pos, &gm)
-                })
+                .filter(|&k| s.frozen[k].wake_tdb_s.is_none() && self.breaks(&s.frozen[k], &global))
                 .collect()
         });
         if let Some(subs) = self.subs.as_mut() {
@@ -389,7 +399,7 @@ impl<I: Integrator> NBodyRegion<I> {
         }
         self.sync_test_masses()?;
         let t = self.time_tdb_s;
-        let (pos, gm) = self.global_arrays_at(t)?;
+        let global = self.global_arrays_at(t)?;
         for &rank in ranks {
             let Some(subs) = self.subs.as_ref() else {
                 break;
@@ -420,7 +430,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 .any(|j| distance_m(self.propagator.validated_state(j).0, barycentre) <= r_out_m);
             // Une rupture vue par un sous-système produit au-delà de `t` ne compte pas encore.
             let broken = sys.hierarchy_break().is_some_and(|b| b.t_tdb_s <= t);
-            let intruded = broken || self.breaks(&frozen, &pos, &gm);
+            let intruded = broken || self.breaks(&frozen, &global);
             if let Some(subs) = self.subs.as_mut() {
                 // Seulement occupé : à refiger quand le corps suivi sera parti.
                 if occupied && !intruded {

@@ -58,3 +58,4 @@
 - [E2.2a disruption review](project_e22a_disruption_review.md) — 2026-12-28 members = ΔJ_n only (J2 kept), ΔJ_n false at a_fluide (Titan 53 %), Pluto R >= 500 km, star text
 - [E2.2a supernova review](project_e22a_supernova_review.md) — 2026-12-29 A4a matches EVA 1; remnant contact rule 1.9, survivor = primary first trap, region missing in record
 - [E2.2a visitors review](project_e22a_visitors_review.md) — 2026-12-29 A5a OK; 1I passage fixed (a_NG forgotten in extrapolation), TOL-94 sensitivity, analytic hyperbola errors, TOL-106 jump law
+- [E2.2a unbound intrusion](project_e22a_unbound_intrusion.md) — 2026-12-29 § 6.0 free-planet Intrusion = 3Q/d^4 rule, HillExit kept, SN seed 1 reproduced, H1-H10

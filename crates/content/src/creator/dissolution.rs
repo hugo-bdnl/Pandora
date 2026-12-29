@@ -83,6 +83,7 @@ fn breaks(system: &[SystemBody], live: &[Live<'_>], rank: usize, sun: Option<Obj
             .collect::<Vec<_>>(),
         &global.iter().map(|b| b.gm_m3_per_s2).collect::<Vec<_>>(),
         barycentre,
+        |j| global[j].state.velocity_m_per_s,
     )
     .is_some()
 }

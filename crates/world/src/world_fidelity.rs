@@ -436,6 +436,7 @@ impl World {
         candidates: &[SystemBuild],
     ) -> Vec<SystemBuild> {
         let mut global_pos: Vec<f64> = Vec::new();
+        let mut global_vel: Vec<[f64; 3]> = Vec::new();
         let mut global_gm: Vec<f64> = Vec::new();
         let mut barycentre_index: Vec<(usize, usize)> = Vec::new();
         for b in bodies.iter().filter(|b| b.role == DynamicsRole::Massive) {
@@ -450,10 +451,12 @@ impl World {
                 Some((c, _)) => {
                     barycentre_index.push((c.system, global_gm.len()));
                     global_pos.extend_from_slice(&c.barycentre.position_m);
+                    global_vel.push(c.barycentre.velocity_m_per_s);
                     global_gm.push(c.gm_m3_per_s2);
                 }
                 None => {
                     global_pos.extend_from_slice(&b.state.position_m);
+                    global_vel.push(b.state.velocity_m_per_s);
                     global_gm.push(b.gm_m3_per_s2);
                 }
             }
@@ -480,7 +483,17 @@ impl World {
                     .iter()
                     .find(|(rank, _)| *rank == c.system)
                     .map_or(0, |(_, i)| *i);
-                first_break(&watch, &gm, &pos, &vel, &global_pos, &global_gm, index).is_none()
+                let found = first_break(
+                    &watch,
+                    &gm,
+                    &pos,
+                    &vel,
+                    &global_pos,
+                    &global_gm,
+                    index,
+                    |j| global_vel[j],
+                );
+                found.is_none()
             })
             .cloned()
             .collect()

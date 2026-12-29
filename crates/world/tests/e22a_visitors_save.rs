@@ -173,8 +173,7 @@ fn a_long_advance_follows_the_visitors_and_can_be_saved_and_undone() {
     let later = until + 2.0 * JULIAN_YEAR_S;
     let mut after = reload(&env, &mut w, 1);
     assert_eq!(after.real_visitors().len(), 3);
-    // Le hachage juste après relecture n'est pas comparé : après une avance longue, les lunes intégrées restent en avance
-    // d'une durée qui dépend de l'historique, avec ou sans visiteur (constaté avec un astéroïde créé seul).
+    assert_eq!(after.state_hash(), w.state_hash(), "dès la relecture");
     assert_eq!(everything(&after), everything(&w));
     let (scenario, _) = through_file(&w, until, "visiteurs-longs");
     let (mut imported, _) = import(&env, &scenario, 4);

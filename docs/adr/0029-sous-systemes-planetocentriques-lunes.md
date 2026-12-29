@@ -383,7 +383,7 @@ reste vivant tant qu'il est lié.
 
 **B. Hiérarchie contrôlée à `t_e`.** Après tout événement massif, les critères de rupture du § 4 sont évalués à `t_e`
 sur l'état d'après l'événement, pour tous les systèmes vivants : édition d'un membre, corps créé ou déplacé dans la
-sphère de Hill, GM du Soleil. Avant, ils l'étaient seulement en fin de pas. Une rupture passe par `HierarchyBreak` puis
+sphère d'intrusion (`R_H` ; `lunes-et-aplatissement.md` § 6.0 si la planète n'est pas liée à l'étoile ou sans étoile, 2026-12-29), GM du Soleil. Avant, ils l'étaient seulement en fin de pas. Une rupture passe par `HierarchyBreak` puis
 `dissolve-subsystem`, datée de `t_e`, journalisée ; c'est la source de la notification EF-45 (CA-134 (a)).
 
 **C. Temps de lumière dans la vue de publication (QO-2, § 7).**

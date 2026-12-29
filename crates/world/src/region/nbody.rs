@@ -1031,6 +1031,15 @@ where
         self.replay_budget.clone_from(&snapshot.replay_budget);
         let replayed = self
             .advance_inner(snapshot.time_tdb_s)
+            .and_then(|()| {
+                // Masse-test créée à l'instant même du snapshot, début de son bloc : l'avance ci-dessus n'a rien eu à valider et la
+                // masse-test attend encore. Le bloc est validé comme il l'a été dans la région vivante.
+                if self.propagator.has_pending_events() {
+                    self.sweep_to(snapshot.time_tdb_s.next_up(), false, snapshot.time_tdb_s)
+                } else {
+                    Ok(())
+                }
+            })
             .and_then(|()| self.replay_budget.as_ref().map_or(Ok(()), |b| b.check()));
         self.replay_budget = None;
         replayed?;
@@ -1083,7 +1092,7 @@ where
     }
 
     fn hash_into(&self, h: &mut sha2::Sha256) {
-        sha2::Digest::update(h, b"pandora-nbody/3");
+        sha2::Digest::update(h, b"pandora-nbody/4");
         hash_f64(h, self.time_tdb_s);
         // Champ massif (validation.md « Déterminisme », écart E4) : une table du propagateur désynchronisée du magasin
         // ou du gabarit ne doit pas passer inaperçue.
@@ -1133,7 +1142,18 @@ where
                     }
                 }
             }
-            subs.set.hash_into(h);
+            // GM des membres, puis leurs états dans le repère du système à l'instant de la région : `self.state` les a hachés
+            // arrondis au pas de la position barycentrique, trop gros pour une petite divergence. L'état de fin de pas des
+            // intégrateurs n'entre pas : leur avance au-delà de l'instant dépend du passé (0 après une relecture), pas du monde.
+            for gm in subs.set.systems().iter().flat_map(|s| s.gm()) {
+                hash_f64(h, *gm);
+            }
+            for o in self.system_offsets() {
+                hash_u64(h, o.system as u64);
+                for v in o.rho_m.iter().chain(&o.drho_m_per_s).flatten() {
+                    hash_f64(h, *v);
+                }
+            }
             hash_u64(h, subs.dissolved.len() as u64);
             for d in &subs.dissolved {
                 hash_u64(h, d.system as u64);

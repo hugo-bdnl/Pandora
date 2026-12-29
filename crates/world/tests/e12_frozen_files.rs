@@ -20,6 +20,10 @@
 //! journal : la partie réenregistrée doit donc aussi rendre le même en-tête et les mêmes sections que le fichier lu.
 //!
 //! Non couvert : le jeu complet de 10 000 masses-tests (hors git ; même codec, échantillon de 18 ici).
+//!
+//! 2026-12-29 : empreintes relevées de nouveau, la DÉFINITION du hachage ayant changé (`pandora-nbody/4` : l'avance interne des
+//! sous-systèmes au-delà de l'instant n'y entre plus). Résultats inchangés : les anciennes valeurs (commit 49d3738) passaient toutes avec le
+//! même code et l'ancienne définition.
 
 mod p8b_common;
 
@@ -70,10 +74,10 @@ const END_TDB_S: f64 = T0_TDB_S + 50.0 * DAY_S;
 const DEMO_END_TDB_S: f64 = 822_204_000.0 + DAY_S;
 
 /// Partie et scénario à t0 + 30 j (le scénario rejoue la même histoire).
-const HASH_SAVED: &str = "6ec48cf09d12b4aafce260d9a0a5a7e06bea534d29f9ecdbaf955eed803943f1";
-const HASH_END: &str = "7ea23c20c6dc041fb6ea05edb2b481b06a3a3c5647dc842c3336992811f25de1";
-const HASH_DEMO_SAVED: &str = "052dd88cfbe904be3f86e25f3856224d0176cd329512fcf567d6c9de396cd784";
-const HASH_DEMO_END: &str = "094c6894ecac1c738105a5a419a90fe5fbd822d9eb1ea4fd07d48761fb07b892";
+const HASH_SAVED: &str = "99ea9b15839c954a715b3a557058d59d0e58fc5a5f84bdee651ebc5f4c0f8bc2";
+const HASH_END: &str = "2cf97e98ca0f9d0e4787d96ca1d87812a8bde84f86cb682c484cbd7756580a0b";
+const HASH_DEMO_SAVED: &str = "d7dbd1de222cecfc2a55de4aff2ad3ea973f512abc47a418a53b61653c414023";
+const HASH_DEMO_END: &str = "cf1d0680ccb6130cb1886a2449d95e4b5d2d1589067076fc66ecde3a6b188234";
 
 const FIRST_CREATED: u64 = pandora_data::FIRST_RUNTIME_OBJECT_ID;
 

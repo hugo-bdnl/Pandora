@@ -18,6 +18,10 @@
 //! partie réenregistrée doit donc aussi rendre le même en-tête et les mêmes sections que le fichier lu.
 //!
 //! Non couvert : le jeu complet de 10 000 masses-tests (hors git ; même codec, échantillon de 18 ici).
+//!
+//! 2026-12-29 : empreintes relevées de nouveau, la DÉFINITION du hachage ayant changé (`pandora-nbody/4` : l'avance interne des
+//! sous-systèmes au-delà de l'instant n'y entre plus). Résultats inchangés : les anciennes valeurs (commit 49d3738) passaient toutes avec le
+//! même code et l'ancienne définition.
 
 mod e21_common;
 mod p8b_common;
@@ -58,12 +62,12 @@ const FROZEN_SHA256: [(&str, &str); 3] = [
 ];
 
 /// Partie et scénario à t0 + 30 j, puis à t0 + 60 j (après les événements planifiés).
-const HASH_GAME_SAVED: &str = "0d3983a16f0a01afc37fb774ed04a96b15c657a3b3ca896a9a023ea2add3e23f";
-const HASH_GAME_END: &str = "1eed40545cf3c6a7b521e28afb353e431b0d261b5a0823b6c56e367db32baaad";
+const HASH_GAME_SAVED: &str = "bf16e53d8acf4e24337ab9e497a410355060860bd18f7fca3af1b23afad9b60a";
+const HASH_GAME_END: &str = "b1e3d5488359bda0e4b7c3ead66d7cbbba40b270282041dd6cf4fee2815bc262";
 /// Système isolé à t0 + 30 j, puis un an plus tard.
 const HASH_ISOLATED_SAVED: &str =
-    "9bbf111c10b5bcafa77f804a1a8b648d8f88b92f3145a6cd60b767c5e9967e15";
-const HASH_ISOLATED_END: &str = "e4a1b6c41783505b6cc2a4bdf1d78010983c56203cbbdcdfcd5808c09c5edda9";
+    "32fdb83b4d835c372d271019585411975f0367208a09bdfd36cd6279f9ebb5b9";
+const HASH_ISOLATED_END: &str = "5e45610984908cd2d80511860e9adaee6af3ea2fc1a60fbfc5af4fa950380afa";
 
 const T0_TDB_S: f64 = 820_497_600.0;
 const SAVED_TDB_S: f64 = T0_TDB_S + 30.0 * DAY_S;

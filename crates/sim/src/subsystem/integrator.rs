@@ -559,6 +559,8 @@ impl SubsystemIntegrator {
             &self.watch_buffer,
             tide.global_gm_m3_per_s2,
             self.barycentre,
+            // Même polynôme et même instant que les positions (§ 6.0).
+            |j| eval_body_q(entry, h, j).1,
         ) {
             let others = self.other_moon_breaks(
                 &watch,
@@ -600,16 +602,22 @@ impl SubsystemIntegrator {
     }
 
     /// Contrôle des déclencheurs à l'instant courant du sous-système (ADR-0029 § 4 : « contrôle des déclencheurs à `t_e` » après
-    /// un événement utilisateur sur un membre), sur l'état du global donné (`global_pos` entrelacé, `global_gm`) : le même
+    /// un événement utilisateur sur un membre), sur l'état du global donné (`global_pos` et `global_vel` entrelacés, `global_gm`) : le même
     /// critère que celui de fin de pas ([`first_break`]), sans anneau du global (la coupe dure l'a vidé). Une rupture déjà
     /// constatée est gardée ; sinon la première rupture vraie est consignée à l'instant courant. Sans surveillance, ou avec un
     /// état de global de taille incohérente, rien n'est évalué.
-    pub fn check_hierarchy_now(&mut self, global_pos: &[f64], global_gm: &[f64]) {
+    pub fn check_hierarchy_now(
+        &mut self,
+        global_pos: &[f64],
+        global_vel: &[f64],
+        global_gm: &[f64],
+    ) {
         let Some(watch) = self.watch else {
             return;
         };
         if self.broken.is_some()
             || global_pos.len() != 3 * global_gm.len()
+            || global_vel.len() != global_pos.len()
             || self.barycentre >= global_gm.len()
         {
             return;
@@ -622,6 +630,7 @@ impl SubsystemIntegrator {
             global_pos,
             global_gm,
             self.barycentre,
+            |j| std::array::from_fn(|c| global_vel[3 * j + c]),
         ) {
             let others = self.other_moon_breaks(&watch, (motif, member), global_pos, global_gm);
             self.broken = Some(HierarchyBreak {

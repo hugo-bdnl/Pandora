@@ -123,7 +123,11 @@ fn the_three_other_motifs_give_no_notice_but_a_translated_journal_line() {
     let mut scene = Scene::reference();
     let (europa, jupiter) = (id_of(&scene, "Europa"), id_of(&scene, "Jupiter"));
     let cases = [
-        ("intrusion", None, "massive body inside the Hill sphere"),
+        (
+            "intrusion",
+            None,
+            "massive body too close to the moon system",
+        ),
         ("planet-removed", None, "planet removed"),
         ("last-moon-removed", Some(europa), "last moon removed"),
     ];

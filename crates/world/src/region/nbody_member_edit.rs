@@ -292,9 +292,10 @@ impl<I: Integrator> NBodyRegion<I> {
             return;
         };
         let pos: Vec<f64> = bodies.iter().flat_map(|b| b.position_m).collect();
+        let vel: Vec<f64> = bodies.iter().flat_map(|b| b.velocity_m_per_s).collect();
         let gm: Vec<f64> = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
         for system in subs.set.systems_mut() {
-            system.check_hierarchy_now(&pos, &gm);
+            system.check_hierarchy_now(&pos, &vel, &gm);
         }
     }
 }

@@ -16,6 +16,14 @@ use crate::det_math;
 /// Fraction du rayon de Hill au-delà de laquelle une lune n'est plus retenue (lunes-et-aplatissement.md § 6).
 pub const HILL_FRACTION: f64 = 0.5;
 
+/// `a_lim` : erreur d'accélération admise sur un intrus, qui voit un point au lieu des membres
+/// (lunes-et-aplatissement.md § 6.0 : le niveau déjà accepté pour un système lié).
+const INTRUSION_ACCEL_LIMIT_M_PER_S2: f64 = 1.0e-11;
+/// Plancher de proximité, carré de `10¹⁰ m` (§ 6.0 : un intrus à moins de 650 km/s ne passe pas du seuil au centre en un pas).
+const INTRUSION_FLOOR_M2: f64 = 1.0e20;
+/// Carré du facteur `10` de `d < 10 r_max` (§ 6.0 : lunes très allégées).
+const INTRUSION_ORBIT_MARGIN_SQUARED: f64 = 100.0;
+
 /// Motif d'une rupture de hiérarchie (`HierarchyBreak`, ADR-0029 § 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BreakMotif {
@@ -23,7 +31,8 @@ pub enum BreakMotif {
     Unbound,
     /// `|rho_i - rho_P| > f_H R_H`.
     HillExit,
-    /// Un corps massif du global (hors B) à moins de `R_H` du barycentre.
+    /// Un corps massif du global (hors B) trop proche du barycentre : à moins de `R_H`, et aussi près au sens de § 6.0 si
+    /// le barycentre n'est pas lié à l'étoile ; au sens de § 6.0 seul si `R_H` est indéfini.
     Intrusion,
     /// La planète du système est retirée (EF-20, lot 1f) : événement, jamais un critère de pas.
     PlanetRemoved,
@@ -88,13 +97,17 @@ pub struct OtherBreaks {
 pub struct HierarchyWatch {
     /// `f_H` ([`HILL_FRACTION`] en production).
     pub hill_fraction: f64,
-    /// Indice du Soleil (primaire) dans le global ; `None` sans Soleil : `R_H` est indéfini, seul `Unbound` s'applique.
+    /// Indice du Soleil (primaire) dans le global ; `None` sans Soleil : `R_H` est indéfini, `HillExit` ne s'applique pas
+    /// et `Intrusion` ne juge que la proximité (§ 6.0).
     pub sun: Option<usize>,
 }
 
 /// Premier critère vrai pour l'état `(pos, vel)` des membres (entrelacés, planète effective en tête, repère barycentrique du
 /// système, GM `gm`), avec le global lu à l'instant du pas : `global_pos` (entrelacé, tous les corps), `global_gm`, indice du
-/// barycentre `barycentre`. Ordre : pour chaque lune dans l'ordre, `Unbound` puis `HillExit` ; enfin `Intrusion`.
+/// barycentre `barycentre`, et `global_velocity(j)`, vitesse du corps `j` au même instant (lue seulement pour B et l'étoile,
+/// et seulement si un corps est à moins de `R_H`, § 6.0). Ordre : pour chaque lune dans l'ordre, `Unbound` puis `HillExit` ;
+/// enfin `Intrusion`.
+#[allow(clippy::too_many_arguments)]
 pub fn first_break(
     watch: &HierarchyWatch,
     gm: &[f64],
@@ -103,6 +116,7 @@ pub fn first_break(
     global_pos: &[f64],
     global_gm: &[f64],
     barycentre: usize,
+    global_velocity: impl Fn(usize) -> [f64; 3],
 ) -> Option<(BreakMotif, usize)> {
     let hill_radius = system_hill_radius(watch, gm, global_pos, global_gm, barycentre);
     for m in 1..gm.len() {
@@ -110,22 +124,121 @@ pub fn first_break(
             return Some((motif, m));
         }
     }
-    if let Some(rh) = hill_radius {
-        let b = 3 * barycentre;
-        let n = global_pos.len() / 3;
-        for j in (0..n).filter(|j| *j != barycentre) {
-            let d = [
-                global_pos[3 * j] - global_pos[b],
-                global_pos[3 * j + 1] - global_pos[b + 1],
-                global_pos[3 * j + 2] - global_pos[b + 2],
-            ];
-            let distance = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-            if distance < rh {
-                return Some((BreakMotif::Intrusion, 0));
+    let intruded = match (hill_radius, watch.sun) {
+        (Some(rh), Some(star)) => intrusion_in_hill_sphere(
+            rh,
+            (gm, pos),
+            (global_pos, global_gm),
+            (barycentre, star),
+            global_velocity,
+        ),
+        _ => intrusion_by_proximity((gm, pos), (global_pos, global_gm), barycentre),
+    };
+    intruded.then_some((BreakMotif::Intrusion, 0))
+}
+
+/// `|r_j - r_B|²`, `m²`.
+fn squared_distance_from_barycentre(global_pos: &[f64], barycentre: usize, j: usize) -> f64 {
+    let b = 3 * barycentre;
+    let d = [
+        global_pos[3 * j] - global_pos[b],
+        global_pos[3 * j + 1] - global_pos[b + 1],
+        global_pos[3 * j + 2] - global_pos[b + 2],
+    ];
+    d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+}
+
+/// `Intrusion` quand `R_H` est défini (§ 6.0, points 2 et 3) : `d < R_H` ; si B n'est pas lié à l'étoile, il faut en plus que
+/// le corps soit proche. L'énergie de B n'est calculée qu'au premier corps trouvé dans la sphère : pour une planète liée,
+/// la réponse est celle de `d < R_H` seul, au bit près.
+fn intrusion_in_hill_sphere(
+    hill_radius_m: f64,
+    (gm, pos): (&[f64], &[f64]),
+    (global_pos, global_gm): (&[f64], &[f64]),
+    (barycentre, star): (usize, usize),
+    global_velocity: impl Fn(usize) -> [f64; 3],
+) -> bool {
+    let mut proximity: Option<Option<Proximity>> = None;
+    for j in (0..global_pos.len() / 3).filter(|j| *j != barycentre) {
+        let d2 = squared_distance_from_barycentre(global_pos, barycentre, j);
+        if d2.sqrt() < hill_radius_m {
+            // `None` : B est lié à l'étoile (ou `E` est NaN), l'ancienne règle s'applique.
+            let free = proximity.get_or_insert_with(|| {
+                let mu_s: f64 = gm.iter().sum();
+                let (vb, vs) = (global_velocity(barycentre), global_velocity(star));
+                let v = [vb[0] - vs[0], vb[1] - vs[1], vb[2] - vs[2]];
+                let distance =
+                    squared_distance_from_barycentre(global_pos, barycentre, star).sqrt();
+                let energy = 0.5 * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+                    - (mu_s + global_gm[star]) / distance;
+                (energy >= 0.0).then(|| Proximity::of(gm, pos))
+            });
+            if free
+                .as_ref()
+                .is_none_or(|p| p.is_near(d2, global_gm.get(j).copied().unwrap_or(0.0)))
+            {
+                return true;
             }
         }
     }
-    None
+    false
+}
+
+/// `Intrusion` quand `R_H` est indéfini (§ 6.0, point 4) : la proximité seule.
+fn intrusion_by_proximity(
+    (gm, pos): (&[f64], &[f64]),
+    (global_pos, global_gm): (&[f64], &[f64]),
+    barycentre: usize,
+) -> bool {
+    let n = global_pos.len() / 3;
+    if barycentre >= n {
+        return false;
+    }
+    let proximity = Proximity::of(gm, pos);
+    (0..n).filter(|j| *j != barycentre).any(|j| {
+        let d2 = squared_distance_from_barycentre(global_pos, barycentre, j);
+        proximity.is_near(d2, global_gm.get(j).copied().unwrap_or(0.0))
+    })
+}
+
+/// `proche(j)` de § 6.0 : grandeurs du système, sommées dans l'ordre des membres.
+struct Proximity {
+    /// `mu_S`, `m³ s⁻²`.
+    mu_system: f64,
+    /// `Q = Σ_lunes mu_i |rho_i - rho_P|²`, `m⁵ s⁻²`.
+    quadrupole: f64,
+    /// `r_max²`, `m²`.
+    r_max_squared: f64,
+}
+
+impl Proximity {
+    fn of(gm: &[f64], pos: &[f64]) -> Self {
+        let mut out = Self {
+            mu_system: gm.iter().sum(),
+            quadrupole: 0.0,
+            r_max_squared: 0.0,
+        };
+        for m in 1..gm.len() {
+            let r = [
+                pos[3 * m] - pos[0],
+                pos[3 * m + 1] - pos[1],
+                pos[3 * m + 2] - pos[2],
+            ];
+            let r2 = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
+            out.quadrupole += gm[m] * r2;
+            out.r_max_squared = out.r_max_squared.max(r2);
+        }
+        out
+    }
+
+    /// `d⁴ a_lim mu_S < 3 Q max(mu_S, mu_j)` ou `d < 10 r_max` ou `d < 10¹⁰ m`, sur `d²`, sans racine.
+    fn is_near(&self, d_squared: f64, mu_j: f64) -> bool {
+        let d4 = d_squared * d_squared;
+        d4 * INTRUSION_ACCEL_LIMIT_M_PER_S2 * self.mu_system
+            < 3.0 * self.quadrupole * self.mu_system.max(mu_j)
+            || d_squared < INTRUSION_ORBIT_MARGIN_SQUARED * self.r_max_squared
+            || d_squared < INTRUSION_FLOOR_M2
+    }
 }
 
 /// Les lunes `member + 1..` dont `Unbound` ou `HillExit` est vrai, pour le même état que [`first_break`] (mêmes arguments, même
@@ -191,27 +304,6 @@ fn hill_radius_m(
         .then_some(ratio)
         .filter(|r| *r > 0.0)
         .map(|r| distance_to_sun_m * det_math::pow(r, 1.0 / 3.0))
-}
-
-/// Critère `Intrusion` pour un corps que l'on veut placer (E2.1, avertissement TX-10) : le même que [`first_break`], à
-/// moins de `R_H` du barycentre du système. `false` si `R_H` est indéfini.
-pub fn intrudes_hill_sphere(
-    body_m: [f64; 3],
-    barycentre_m: [f64; 3],
-    system_gm_m3_per_s2: f64,
-    sun_m: [f64; 3],
-    sun_gm_m3_per_s2: f64,
-) -> bool {
-    let distance = |a: [f64; 3], b: [f64; 3]| {
-        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
-    };
-    hill_radius_m(
-        distance(barycentre_m, sun_m),
-        system_gm_m3_per_s2,
-        sun_gm_m3_per_s2,
-    )
-    .is_some_and(|rh| distance(body_m, barycentre_m) < rh)
 }
 
 /// Critère de la lune `m` (`Unbound` puis `HillExit`) pour l'état `(pos, vel)` des membres (planète en tête).
@@ -290,6 +382,11 @@ mod tests {
     const MU_IO: f64 = 5.96e12;
     const MU_SUN: f64 = 1.3271244e20;
 
+    /// Global immobile : le système est lié à l'étoile.
+    fn at_rest(_: usize) -> [f64; 3] {
+        [0.0; 3]
+    }
+
     fn watch() -> HierarchyWatch {
         HierarchyWatch {
             hill_fraction: HILL_FRACTION,
@@ -313,7 +410,7 @@ mod tests {
         let (gm, pos, vel, gpos) = scene(1.0, 4.2e8);
         let global_gm = [MU_SUN, MU_JUPITER + MU_IO];
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1),
+            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1, at_rest),
             None
         );
     }
@@ -323,14 +420,14 @@ mod tests {
         let (gm, pos, vel, gpos) = scene(2.0_f64.sqrt() * 1.0001, 4.2e8);
         let global_gm = [MU_SUN, MU_JUPITER + MU_IO];
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1),
+            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1, at_rest),
             Some((BreakMotif::Unbound, 1))
         );
         // Un `eps` NaN rompt aussi (lunes-et-aplatissement.md § 6).
         let mut vel_nan = vel.clone();
         vel_nan[4] = f64::NAN;
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel_nan, &gpos, &global_gm, 1),
+            first_break(&watch(), &gm, &pos, &vel_nan, &gpos, &global_gm, 1, at_rest),
             Some((BreakMotif::Unbound, 1))
         );
     }
@@ -341,16 +438,19 @@ mod tests {
         let (gm, pos, vel, gpos) = scene(1.0, 3.0e10);
         let global_gm = [MU_SUN, MU_JUPITER + MU_IO];
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1),
+            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1, at_rest),
             Some((BreakMotif::HillExit, 1))
         );
-        // Sans Soleil : pas de rayon de Hill, la même lune reste liée.
+        // Sans Soleil : pas de rayon de Hill, la même lune reste liée. L'ancien astre central, devenu un corps du global comme
+        // un autre, est écarté à 100 au : à 5,2 au il serait proche (§ 6.0, `R_E` de cette orbite très large).
+        let mut gpos = gpos;
+        gpos[3] = 100.0 * 1.495978707e11;
         let no_sun = HierarchyWatch {
             sun: None,
             ..watch()
         };
         assert_eq!(
-            first_break(&no_sun, &gm, &pos, &vel, &gpos, &global_gm, 1),
+            first_break(&no_sun, &gm, &pos, &vel, &gpos, &global_gm, 1, at_rest),
             None
         );
     }
@@ -363,7 +463,7 @@ mod tests {
         gpos.extend_from_slice(&[5.2 * au + 0.1 * au, 0.0, 0.0]);
         let global_gm = [MU_SUN, MU_JUPITER + MU_IO, 1.0e15];
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1),
+            first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1, at_rest),
             Some((BreakMotif::Intrusion, 0))
         );
     }
@@ -394,7 +494,7 @@ mod tests {
         let global_gm = [MU_SUN, MU_JUPITER + 3.0 * MU_IO];
         let args = (&gm[..], &pos[..], &vel[..], &global_pos[..], &global_gm[..]);
         assert_eq!(
-            first_break(&watch(), args.0, args.1, args.2, args.3, args.4, 1),
+            first_break(&watch(), args.0, args.1, args.2, args.3, args.4, 1, at_rest),
             Some((BreakMotif::Unbound, 1))
         );
         let others = other_breaks(&watch(), args.0, args.1, args.2, args.3, args.4, 1, 1);
@@ -443,7 +543,16 @@ mod tests {
         let global_pos = vec![0.0, 0.0, 0.0, au, 0.0, 0.0];
         let global_gm = [MU_SUN, mu_e + mu_m];
         assert_eq!(
-            first_break(&watch(), &gm, &pos, &vel, &global_pos, &global_gm, 1),
+            first_break(
+                &watch(),
+                &gm,
+                &pos,
+                &vel,
+                &global_pos,
+                &global_gm,
+                1,
+                at_rest
+            ),
             call(1.5, sun).map(|m| (m, 1))
         );
         // Orbite liée mais au-delà de 0,5 R_H (R_H = 1,5e9 m) : sortie de la sphère de Hill, sans Soleil elle reste liée.

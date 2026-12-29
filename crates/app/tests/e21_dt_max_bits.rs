@@ -4,6 +4,10 @@
 //!
 //! Les empreintes `FROZEN` ont été relevées avec le noyau d'AVANT la règle (commit 684b59a) : elles sont le « sans la
 //! règle ». Elles ne se régénèrent pas pour faire passer un changement : une différence est un changement de résultat.
+//!
+//! 2026-12-29 : empreintes relevées de nouveau, la DÉFINITION du hachage ayant changé (`pandora-nbody/4` : l'avance interne des
+//! sous-systèmes au-delà de l'instant n'y entre plus). Résultats inchangés : les anciennes valeurs (commit 49d3738) passaient toutes avec le
+//! même code et l'ancienne définition.
 
 #![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
 
@@ -24,17 +28,17 @@ const FROZEN: [(&str, Option<E21Variant>, &str); 3] = [
     (
         "E1.2",
         None,
-        "2874cfc2ea647804f93ae0ff15a9756dd0fc0bf1b029503d55e2f7248d859df3",
+        "86ac0ffe996ad79486a5703171df94c1b23fcb806606b159aa795d29c440fe3f",
     ),
     (
         "E2.1 référence",
         Some(E21Variant::Reference),
-        "381856571bd97b1455fe2361288b3b3781c38dce25f6a927c44adbbc15dcf621",
+        "af55b812208375c74d391b8127d29bed6476c7dab5ede8b4e7c04b3dcb214819",
     ),
     (
         "E2.1 serrée",
         Some(E21Variant::Tight),
-        "25644db4bc369e9edd6e78148d0e0146e97e6288554a6944ee2079b889c955b5",
+        "1b1073c9d6eb30f35515b9bd6e7f43cfc6a57de0c338ca2964b68bf9a873284a",
     ),
 ];
 

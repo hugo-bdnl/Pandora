@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6) ; 2026-12-02, revue du lot 1f (motifs `planet-removed` et `last-moon-removed`, § 6 ; retrait d'une lune sans repli et `block_systems` corrigé, § 6.1 ; périmètre réel du contact sur l'ellipsoïde, § 10) ; 2026-12-02, passes 2 et 3 du lot 1f (forme à l'échelle du rayon et conservée, confirmation au départ, contacts internes et limiteur de rencontre du sous-système, Roche sur les membres, contact massif–massif sur l'ellipsoïde, mesures ; oracle indépendant de la chute de Titan, domaine des `ΔJ_n`, § 3.5 et § 10) ; passe 4 (couverture naturelle avant la coupe d'un contact en attente, § 10) ; 2026-12-09, lot 1h (ellipsoïde de Mercure, de la Terre et de Mars ; plancher de l'époque absolue et `TOL-78` (a′), § 10) ; 2026-12-18, lot 4b (**§ 4.2 révisé** : le global porte le GM système de DE440, `GM_B^glob = GM_k`, résidu `δ_B` ; § 2, § 4.1, § 5.1, § 7, § 8 alignés ; cause du FAIL de `TOL-06`) ; 2026-12-19 (§ 4.2 : règle 8, références de test à un bloc ; résultat du banc 4b rejoué après le correctif) ; seconde passe le même jour, après `7a89b88` et `37db97f` (§ 4.2 : règle 8 étendue aux deux chemins du produit qui calculent à un bloc, dérivation des états de départ des masses-tests et bac à sable de visée, écarts bornés ; règle 4 précisée). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6) ; 2026-12-02, revue du lot 1f (motifs `planet-removed` et `last-moon-removed`, § 6 ; retrait d'une lune sans repli et `block_systems` corrigé, § 6.1 ; périmètre réel du contact sur l'ellipsoïde, § 10) ; 2026-12-02, passes 2 et 3 du lot 1f (forme à l'échelle du rayon et conservée, confirmation au départ, contacts internes et limiteur de rencontre du sous-système, Roche sur les membres, contact massif–massif sur l'ellipsoïde, mesures ; oracle indépendant de la chute de Titan, domaine des `ΔJ_n`, § 3.5 et § 10) ; passe 4 (couverture naturelle avant la coupe d'un contact en attente, § 10) ; 2026-12-09, lot 1h (ellipsoïde de Mercure, de la Terre et de Mars ; plancher de l'époque absolue et `TOL-78` (a′), § 10) ; 2026-12-18, lot 4b (**§ 4.2 révisé** : le global porte le GM système de DE440, `GM_B^glob = GM_k`, résidu `δ_B` ; § 2, § 4.1, § 5.1, § 7, § 8 alignés ; cause du FAIL de `TOL-06`) ; 2026-12-19 (§ 4.2 : règle 8, références de test à un bloc ; résultat du banc 4b rejoué après le correctif) ; seconde passe le même jour, après `7a89b88` et `37db97f` (§ 4.2 : règle 8 étendue aux deux chemins du produit qui calculent à un bloc, dérivation des états de départ des masses-tests et bac à sable de visée, écarts bornés ; règle 4 précisée) ; 2026-12-29 (§ 6 : `Intrusion` quand la planète n'est plus liée à l'étoile, ou sans étoile ; § 6.0). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -637,20 +637,23 @@ optimisation qui ramène B0-5 sous ×1,2 (à remesurer, jamais supposé).
 |---|---|---|
 | `Unbound` | `ε_i = ½ |ρ̇_i − ρ̇_P|² − (μ_P' + μ_i)/|ρ_i − ρ_P| ≥ 0` (strict ≥ ; un `ε` NaN rompt) | énergie osculatrice à deux corps, même définition que l'`osc` de D61 |
 | `HillExit` | `|ρ_i − ρ_P| > f_H R_H`, `f_H = 0,5` | `R_H = |r_B − r_☉| (μ_S / 3μ☉)^{1/3}`, instantané |
-| `Intrusion` | un corps massif j du global (≠ B) avec `|r_j − r_B| < R_H` | même `R_H` |
+| `Intrusion` | un corps massif j du global (≠ B) avec `|r_j − r_B| < R_H` ; si B n'est pas lié à l'étoile, **et** `|r_j − r_B| < R_E,j` | même `R_H` ; `R_E,j` : [§ 6.0](#60-intrusion-dans-un-système-non-lié-à-létoile-2026-12-29) |
 | `PlanetRemoved` (`planet-removed`) | la planète est retirée (EF-20) | — |
 | `LastMoonRemoved` (`last-moon-removed`) | la dernière lune du système est retirée (EF-20, lot 1f) ; la lune nommée dans la dissolution est la dernière retirée | — |
 
-Sans Soleil (retiré, ou GM nul) : `R_H` indéfini, seuls `Unbound`, `PlanetRemoved` et `LastMoonRemoved` s'appliquent. `PlanetRemoved` et `LastMoonRemoved` ne sont pas des critères de pas : ce sont des événements (EF-20), rupture à `t_e` exactement, journalisée `dissolve-subsystem` avec le motif (source d'EF-45). Un corps créé (EF-21) dans la
-sphère de Hill est une intrusion (ADR-0029 § 4).
+Sans Soleil (retiré, ou GM nul) : `R_H` indéfini, `HillExit` ne s'applique pas ; `Intrusion` s'applique avec `R_E,j` seul (§ 6.0 ; avant le 2026-12-29, aucune intrusion n'était vue). `PlanetRemoved` et `LastMoonRemoved` ne sont pas des critères de pas : ce sont des événements (EF-20), rupture à `t_e` exactement, journalisée `dissolve-subsystem` avec le motif (source d'EF-45). Un corps créé (EF-21) dans la
+sphère d'intrusion (`R_H`, ou celle du § 6.0) est une intrusion (ADR-0029 § 4).
 
 Justification des seuils :
 
-- `f_H = 0,5` : ordre de grandeur classique de la limite de stabilité des orbites prograde (≈ 0,5 R_H, ≈ 0,7 R_H rétrograde ;
-  Hamilton & Burns 1991, Icarus 92:118 : **NON VÉRIFIÉ**, référence non relue). Marge : la lune réelle la plus éloignée de D99 est à
+- `f_H = 0,5` : limite des orbites progrades initialement circulaires, environ la moitié du rayon de Hill ; presque le double pour les
+  rétrogrades (Hamilton & Burns 1991, Icarus 92:118-131, **résumé seul relu** le 2026-12-29, page de l'auteur
+  <https://pages.astro.umd.edu/~dphamil/research/abstracts/HamBurns91.html> ; astéroïde sur orbite circulaire, 20 ans). Limites plus
+  récentes, plus basses : S-4 et S-5 de [creation-astres.md § 6](creation-astres.md#6-avertissements-de-stabilité). Marge : la lune réelle la plus éloignée de D99 est à
   0,035 `R_H` (Callisto). C'est un seuil de bascule de schéma, pas une prédiction d'échappement.
-- `Intrusion` à `R_H` : un intrus du global voit un point au lieu des membres ; à `R_H` de Jupiter (0,36 au) l'erreur est
-  `3Q/d⁴ ≈ 4 × 10⁻¹¹ m s⁻²`, ~0,1 m sur un mois (estimation). Plus loin, le sous-système ressent l'intrus exactement (marée).
+- `Intrusion` à `R_H` : un intrus du global voit un point au lieu des membres ; à `R_H` de Jupiter (0,356 au au 2026-01-01) l'erreur est
+  `3Q/d⁴ = 1,5 × 10⁻¹¹ m s⁻²`, ~50 m sur un mois à distance constante (`½ a t²`). Recalculé le 2026-12-29 ; le texte disait 4 × 10⁻¹¹ et
+  ~0,1 m. Plus loin, le sous-système ressent l'intrus exactement (marée).
 - Localisation : l'instant consigné est la fin du pas où le critère est vrai pour la première fois (pas de recherche de racine) ;
   retard ≤ un pas du sous-système (Io : ~1,2 h). La dissolution qui suit est un événement de simulation à cet instant exact.
 - **Contrôle à `t_e` (précisé le 2026-12-02, revue du lot 1e).** Les critères sont des fonctions de l'état instantané : les évaluer
@@ -685,7 +688,7 @@ GM des deux corps du global : `μ_P'` (lunes repliées comprises, § 7) pour la 
 (399, [DE440]) pour la Lune, de sorte que `μ_S` = `GMB` de DE440. Écart à l'ancien `μ_S` d'un système dissous : 6,1 × 10⁻⁵ relatif
 sur `R_H` au plus (Europe ; Uranus ≤ 3,5 × 10⁻⁵ ; nul pour Saturne, Neptune et Pluton, qui n'ont qu'un membre). Pour un couple,
 `HillExit` n'est plus un seuil de bascule de schéma, seulement un seuil de notification : une orbite liée rétrograde peut rester
-stable au-delà de 0,5 `R_H` (≈ 0,7 `R_H`, Hamilton & Burns 1991, **NON VÉRIFIÉ**) ; le motif porté distingue les deux cas.
+stable au-delà de 0,5 `R_H` (Hamilton & Burns 1991, résumé relu, voir plus haut) ; le motif porté distingue les deux cas.
 Lune non perturbée : 0,233 à 0,275 `R_H` (Horizons DE441, 2026-2056, pas de 3 h, consulté le 2026-12-17 ; `R_H` avec les GM de
 [DE440]), énergie osculatrice ≈ `−μ/2a`, loin de 0 : aucune notification attendue (CA-147 (a)).
 
@@ -707,6 +710,110 @@ n'est pas déterministe au sens physique. Recommandation au PO :
 | Au-dessus | Europe | 1,01 | `Unbound` à `t_e` (contrôle à l'instant de l'événement ; mesuré au lot 1e : rupture à `t_e`) |
 | Juste sous | **Charon** (seule lune de son système) | 0,99 | apocentre 49 r = 9,6 × 10⁵ km = 0,13 `R_H`, période ~2,2 ans : aucune notification sur 10 ans attendue (confirmation : CA-134 (b), lot 1d ; B0 est clos, D120) |
 | Juste sous, si Europe est imposée | Europe | 0,75 | apocentre 1,29 r = 8,6 × 10⁵ km, sous l'orbite de Ganymède (1,07 × 10⁶ km) ; marge 0,25 sous `k` = 1, pas « juste sous » |
+
+### 6.0 `Intrusion` dans un système non lié à l'étoile (2026-12-29)
+
+**Défaut corrigé.** `R_H` est un rayon de marée de l'étoile. Il dit où une **lune** quitte la planète, et cela reste vrai quand l'étoile
+s'éloigne : la lune est mieux tenue. Il ne dit pas si un **intrus** est proche. Étoile à neutrons partie à 251 km/s : `R_H` de Saturne atteint 2,63 au
+en 1,1 an, et Vénus, à 2,62 au, était prise pour un intrus.
+
+**Règle.** `HillExit` ne change dans aucun cas. `Intrusion` reçoit une condition de plus, seulement si B n'est pas lié à l'étoile.
+
+```
+μ_S  = Σ GM des membres (la même somme que pour R_H)        m³ s⁻²
+E    = ½ |v_B − v_★|² − (μ_S + μ_★)/|r_B − r_★|             m² s⁻²      libre ⇔ E ≥ 0
+Q    = Σ_lunes μ_i |ρ_i − ρ_P|²                              m⁵ s⁻²
+r_max = max_lunes |ρ_i − ρ_P|                                m
+d    = |r_j − r_B|                                           m
+
+proche(j) ⇔  d⁴ a_lim μ_S < 3 Q max(μ_S, μ_j)   ou   d < 10 r_max   ou   d < 10¹⁰ m         a_lim = 10⁻¹¹ m s⁻²
+
+Intrusion de j ⇔  R_H défini, lié  : d < R_H
+                  R_H défini, libre : d < R_H  et  proche(j)
+                  R_H indéfini      : proche(j)
+```
+
+Forme équivalente : `R_E,j = max( [3 Q max(1, μ_j/μ_S)/a_lim]^{1/4}, 10 r_max, 10¹⁰ m )`, `proche(j) ⇔ d < R_E,j`. Le code emploie les produits, sans racine quatrième.
+
+**Ordre d'évaluation** (déterministe, sans état gardé) :
+
+1. `Unbound` puis `HillExit` de chaque lune, comme avant.
+2. `R_H` défini : parcourir les `j ≠ B` dans l'ordre des indices et tester `d < R_H` **avec le calcul existant, inchangé** (racine, `pow`). Aucun `j` : pas d'intrusion, rien
+   d'autre à calculer.
+3. Au premier `j` trouvé, calculer `E` une fois. Si `E ≥ 0` est faux (`NaN` compris) : `Intrusion`, comme avant. Sinon `Intrusion` si `proche(j)` ;
+   si `proche(j)` est faux, **continuer** avec les `j` suivants (`d < R_H` et `proche(j)`).
+4. `R_H` indéfini : `proche(j)` sur tous les `j ≠ B`. `E` ne sert pas.
+
+`d²` est la somme des carrés, `d⁴ = d² × d²`, comparaisons strictes, `Q` et `r_max²` sommés dans l'ordre des membres. `v_B`, `v_★`, `r_B`, `r_★` : même polynôme global et même
+instant que les positions ; à `t_e`, l'état d'**après** l'événement (impulsion comprise). « Étoile » : le primaire de la région, comme pour `R_H` ; un reste (étoile à neutrons, trou noir) garde ce rôle.
+L'étoile est un `j` comme les autres (dans le cas « `R_H` défini », `d < R_H` ne peut être vrai pour elle que si `μ_S > 3 μ_★`). Aucune puissance de plus ; le cas lié
+ne coûte rien de plus, sauf un calcul de `E` au moment de la rupture.
+
+**Pourquoi l'ancien résultat est gardé au bit près quand la planète est liée** : la nouvelle condition n'est lue qu'après un `d < R_H` vrai, et `E < 0` rend alors l'ancienne réponse.
+
+**Justification.** Un intrus voit un point au lieu des membres. L'erreur sur son accélération est au plus `3Q/d⁴` au premier ordre (vérifié : 1,04 × 10⁻¹¹ au lieu de 1,00 × 10⁻¹¹
+pour les quatre Galiléennes alignées vers lui, 4 % d'ordre suivant). L'erreur sur B est `μ_j/μ_S` fois plus grande (action et réaction) : d'où le `max`. Les lunes,
+elles, ressentent toujours l'intrus exactement (marée externe, § 3.2).
+
+- `a_lim = 10⁻¹¹ m s⁻²` : le niveau déjà accepté pour un système lié (1,5 × 10⁻¹¹ à `R_H` de Jupiter, le pire des cinq). `R_E` de Jupiter vaut 0,391 au, son `R_H` 0,356 au.
+- Erreur cumulée à l'arrivée au seuil `R_E` pour une approche droite à `v` : `a_lim R_E/(3v)` en vitesse, `a_lim R_E²/(6v²)` en position. Jupiter, intrus plus léger à 20 km/s :
+  9,8 × 10⁻⁶ m/s et 14 m. Étoile de 1 M☉ à 30 km/s (seuil 2,23 au) : 3,7 × 10⁻⁵ m/s et 0,2 km sur B. Sans le facteur `μ_j/μ_S` (seuil 0,356 au), 9 × 10⁻³ m/s, soit ~280 km par an ensuite.
+- `10¹⁰ m` : le contrôle a lieu en fin de pas du sous-système. Le pas le plus long est celui de Pluton (2 055 par an, 1,54 × 10⁴ s) : un intrus à moins de 650 km/s ne peut
+  pas passer du seuil au centre en un pas. Le seuil quadripolaire seul (1,87 × 10⁹ m) ne le garantirait qu'à 122 km/s. Ce plancher ne sert que pour Pluton et les systèmes modifiés.
+- `10 r_max` : lunes très allégées par l'utilisateur (`Q → 0`) ; l'intrus est vu avant l'orbite de la lune, donc avant ses contacts et ses limites de Roche. Inactif pour les systèmes réels.
+
+| Système (2026-01-01) | `Q` (m⁵ s⁻²) | `r_max` (m) | `R_E`, intrus plus léger que le système | `R_E`, étoile de 1 M☉ | `R_H`, Soleil à 1 M☉ |
+|---|---|---|---|---|---|
+| Jupiter | 3,919 × 10³¹ | 1,880 × 10⁹ | 5,856 × 10¹⁰ m (0,391 au) | 2,227 au | 0,356 au |
+| Saturne | 1,265 × 10³¹ | 1,187 × 10⁹ | 4,414 × 10¹⁰ m (0,295 au) | 2,269 au | 0,435 au |
+| Uranus | 1,241 × 10²⁹ | 5,826 × 10⁸ | 1,389 × 10¹⁰ m (0,093 au) | 1,142 au | 0,476 au |
+| Neptune | 1,798 × 10²⁹ | 3,547 × 10⁸ | 1,524 × 10¹⁰ m (0,102 au) | 1,202 au | 0,771 au |
+| Pluton | 4,074 × 10²⁵ | 1,959 × 10⁷ | 10¹⁰ m (plancher, 0,067 au) | 1,350 au | 0,048 au |
+
+**Cas limites.**
+
+| Cas | Réponse |
+|---|---|
+| Passage lié → libre | Le critère libre implique le critère lié : le franchissement ne dissout jamais rien. Pas d'oscillation : aucun état gardé, et une région qui continue ne reforme pas de système |
+| Passage libre → lié (capture) | L'ancienne règle revient. Un intrus entre `R_E` et `R_H` dissout alors le système, comme pour toute planète liée |
+| Planète tout juste libre, près de l'étoile | `R_H` y est petit : `d < R_H` borne le seuil, réponse identique au cas lié sous `R_E` |
+| Étoile qui frôle une planète libre | `HillExit` : `R_H` rétrécit avec la distance. Jupiter et 1 M☉ : rupture sous 0,368 au (Callisto). Même règle, même erreur que pour une planète liée |
+| Autre étoile qui passe | `Intrusion` à `R_E` (2,2 au pour Jupiter), bien avant que sa marée ne libère Callisto (0,37 au) |
+| Planète liée à un autre astre que l'étoile | Libre au sens de `E`. Autour d'un compagnon de 1 M☉ : vivant au-delà de `R_E` (2,2 au pour Jupiter), dissous en deçà. Dissolution justifiée par l'erreur sur B, au prix de la vitesse |
+| Étoile retirée ou GM nul | `proche(j)` seul : une rencontre proche, manquée avant, dissout maintenant |
+| Visiteur avec des lunes | Aucun aujourd'hui : seuls les cinq systèmes du jeu de données existent. La règle vaudrait telle quelle |
+
+**Critères écartés.** (a) `R_H` face à l'intrus (sa propre marée sur les lunes) : tend vers 0 avec `μ_j`, donc un astéroïde n'est jamais vu ; Saturne près de Jupiter n'est vue
+qu'à 0,024 au, où l'erreur `3Q/d⁴` vaut 7 × 10⁻⁷ m s⁻². (b) `proche(j)` pour tous les systèmes, critère unique : plus juste, mais il change les résultats des planètes liées.
+(c) `R_H` figé au départ de l'étoile : demande un état à sauvegarder.
+
+**Limites connues.** (1) Une planète **encore liée** sur une orbite très allongée garde l'ancien défaut loin de l'étoile (`R_H` instantané). Aucune fausse intrusion en 120 ans pour un Soleil
+réduit à 0,55 ou 0,52 M☉ sans impulsion. (2) Une lune portée par l'utilisateur sur une orbite très large allonge le pas : la garantie de 650 km/s ne vaut que pour des pas ≤ 1,54 × 10⁴ s.
+(3) L'erreur admise au seuil n'est pas corrigée après la dissolution.
+
+**Qui est concerné.**
+
+- **Sous-systèmes vivants, systèmes figés d'une avance longue, reformation à la naissance d'une région** : même fonction `first_break`, donc la nouvelle règle. La fonction doit recevoir les
+  vitesses de B et de l'étoile. Un système libre peut maintenant être reformé si rien n'est proche.
+- **Couples du global (Terre–Lune, anciens membres ; EF-45, D137)** : rien ne change. Ils n'emploient que `Unbound` et `HillExit`.
+- **Avertissement avant de placer un corps (TX-10)** : il appelle `first_break`, donc annonce exactement ce que la région fera. `intrudes_hill_sphere` n'a aucun appelant : à supprimer, elle garderait l'ancienne règle.
+- **Texte du journal** : l'étiquette `intrusion` ne change pas. « Corps massif dans la sphère de Hill » devient faux pour une planète libre ; texte vrai partout : « corps massif trop proche du
+  système de lunes (changement de schéma) » / « massive body too close to the moon system (scheme change) ». Une intrusion ne libère aucune lune : aucune notification « lune non liée ».
+
+**Tests attendus** (valeurs calculées le 2026-12-29 hors de Pandora : états de `data/`, Newton, Runge-Kutta 5(4), Terre et Lune réunies).
+
+| # | Montage | Attendu |
+|---|---|---|
+| H1 | Soleil à 15 M☉ à T0 + 1 j, supernova 1 h après, graine 1 (reste 1,314028 M☉, 250,85 km/s), 120 ans | Aucun `dissolve-subsystem` de motif `intrusion`. L'ancienne règle donne (contrôle du montage) : Saturne 1,125 an (Vénus, 2,620 au), Neptune 5,401 (Mars, 6,988), Uranus 7,914 (Saturne, 9,466), Jupiter 14,441 (Uranus, 46,681). Passage le plus proche du nouveau seuil : Mars à 1,44 au de Saturne à 1,86 an, soit 4,9 `R_E` |
+| H2 | `first_break`, unitaire : `μ_P` = 1,2668653 × 10¹⁷, Callisto seule (`μ` = 7,179283402579837 × 10¹², 1,88 × 10⁹ m, circulaire), étoile de 1,3271244 × 10²⁰ à 100 au, `v_B − v_★` = 5 000 m/s (vitesse de libération 4 214,2 m/s). `Q` = 2,537445926 × 10³¹, `R_E` = 5,252663 × 10¹⁰ m = 0,351119 au, `R_H` ≈ 6,83 au | Intrus de GM 10¹³ : à 0,350 au `Intrusion`, à 0,352 au rien, à 3 au rien |
+| H3 | H2, intrus de GM 1,3271244 × 10²⁰ ; `R_E` = 1,997530 au | À 1,99 au `Intrusion`, à 2,01 au rien |
+| H4 | H2, `v_B − v_★` = 4 000 m/s (lié) | À 3 au `Intrusion` (ancienne règle), à 7 au rien |
+| H5 | H2, étoile absente, puis GM de l'étoile nul | Mêmes réponses que H2 et H3 |
+| H6 | H2, deux intrus de GM 10¹³ : le premier à 3 au, le second à 0,3 au | `Intrusion` (la boucle continue après le premier) |
+| H7 | H2, GM de Callisto divisé par 10⁹ | À 1,87 × 10¹⁰ m `Intrusion` (`10 r_max`), à 1,89 × 10¹⁰ m rien |
+| H8 | Système de Jupiter libre, étoile à plus de 100 au ; intrus de GM 3,794 × 10¹⁶ posé à 6 au, 20 km/s vers Jupiter, paramètre d'impact 0,1 au | Dissolution `intrusion` à `d` = `R_E` de cet instant, à un pas près (Callisto a bougé depuis le 2026-01-01 : `R_E` = 5,869 × 10¹⁰ m, `d` = 5,865 × 10¹⁰ m mesurés dans Pandora, 0,392 au), ~486 j après la pose, donc avant le passage au plus près |
+| H9 | Cas liés existants (corps à 0,2 au de Jupiter, `e12_1d_ca106`, `e12_1d_tol68`, `e12_1e_review`) et hachages figés | Inchangés au bit près |
+| H10 | Soleil retiré à T0 + 1 j, 120 ans | Aucune intrusion (passage le plus proche : Vénus à 2,17 au de Saturne, 7,4 `R_E`) |
 
 ### 6.1 Événement utilisateur sur un membre (EF-16, EF-20, EF-22 ; lots 1e et 1f, revues du 2026-12-02)
 

@@ -30,6 +30,9 @@ fn watched(init: &SubsystemInit) -> SubsystemIntegrator {
     sys
 }
 
+/// Vitesses du global des montages à deux corps : au repos, le système est lié au Soleil.
+const AT_REST: [f64; 6] = [0.0; 6];
+
 /// Global à deux corps : le Soleil en 0 et le barycentre du système en 1, à 5,2 au.
 fn global(gm_system: f64) -> (Vec<f64>, Vec<f64>) {
     (
@@ -62,7 +65,7 @@ fn a_bound_system_raises_nothing_now() {
     let init = synthetic_spec(T0).into_init().expect("spec");
     let mut sys = watched(&init);
     let (pos, gm) = global(init.gm_m3_per_s2.iter().sum());
-    sys.check_hierarchy_now(&pos, &gm);
+    sys.check_hierarchy_now(&pos, &AT_REST, &gm);
     assert_eq!(sys.hierarchy_break(), None);
 }
 
@@ -71,7 +74,7 @@ fn a_moon_pushed_above_the_escape_speed_breaks_at_the_current_instant() {
     let init = init_with_europa_at(1.01);
     let mut sys = watched(&init);
     let (pos, gm) = global(init.gm_m3_per_s2.iter().sum());
-    sys.check_hierarchy_now(&pos, &gm);
+    sys.check_hierarchy_now(&pos, &AT_REST, &gm);
     let found = sys.hierarchy_break().expect("une rupture");
     assert_eq!(found.motif, BreakMotif::Unbound);
     assert_eq!(found.member, 2);
@@ -86,7 +89,7 @@ fn a_moon_just_below_the_escape_speed_does_not_break() {
     let init = init_with_europa_at(0.99);
     let mut sys = watched(&init);
     let (pos, gm) = global(init.gm_m3_per_s2.iter().sum());
-    sys.check_hierarchy_now(&pos, &gm);
+    sys.check_hierarchy_now(&pos, &AT_REST, &gm);
     assert_eq!(sys.hierarchy_break(), None);
 }
 
@@ -95,13 +98,13 @@ fn the_first_break_is_kept_and_history_clearing_forgets_it() {
     let init = init_with_europa_at(1.01);
     let mut sys = watched(&init);
     let (pos, gm) = global(init.gm_m3_per_s2.iter().sum());
-    sys.check_hierarchy_now(&pos, &gm);
+    sys.check_hierarchy_now(&pos, &AT_REST, &gm);
     let first = sys.hierarchy_break().expect("rupture");
     // Un second contrôle (autre état de global) ne remplace pas la première rupture.
     let (far, gm_far) = global(init.gm_m3_per_s2.iter().sum());
     let mut far = far;
     far[3] = 30.0 * AU_M;
-    sys.check_hierarchy_now(&far, &gm_far);
+    sys.check_hierarchy_now(&far, &AT_REST, &gm_far);
     assert_eq!(sys.hierarchy_break(), Some(first));
     sys.clear_history();
     assert_eq!(sys.hierarchy_break(), None);
@@ -112,10 +115,10 @@ fn without_a_watch_nothing_is_evaluated() {
     let init = init_with_europa_at(1.5);
     let mut sys = SubsystemIntegrator::new(&init, true).expect("système");
     let (pos, gm) = global(init.gm_m3_per_s2.iter().sum());
-    sys.check_hierarchy_now(&pos, &gm);
+    sys.check_hierarchy_now(&pos, &AT_REST, &gm);
     assert_eq!(sys.hierarchy_break(), None);
     // État de global de taille incohérente : rien n'est évalué non plus, jamais une panique.
     let mut watched_sys = watched(&init);
-    watched_sys.check_hierarchy_now(&pos[..4], &gm);
+    watched_sys.check_hierarchy_now(&pos[..4], &AT_REST[..4], &gm);
     assert_eq!(watched_sys.hierarchy_break(), None);
 }
