@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-29 (E2.2a : A5a fait, A5b en cours)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : spec 006 acceptée, développement.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D197 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D198 dernière).
 
 ## Cap
 
@@ -38,7 +38,7 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 1. A5b : écran des visiteurs, puis captures avec l'accord de l'owner.
 2. Coût d'une avance après une impulsion et hachage après rechargement (causes à trouver), solution de 3I à relire, puis A6 recette. A4 enregistre les données d'E2.3 (PO-11).
-3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182.
+3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182. À la fin d'E2.2 : essai du produit par l'owner, puis reprise selon ses remarques, surtout visuelles (D198).
 4. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.
 
 ## En attente owner

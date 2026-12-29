@@ -77,7 +77,8 @@
             { "nom": "A4 Supernova forcée", "etat": "fait", "taches": [{ "nom": "Calcul de l'explosion", "etat": "fait" }, { "nom": "Aspect du reste", "etat": "fait" }, { "nom": "Écran", "etat": "fait" }] },
             { "nom": "A5 Visiteurs interstellaires", "etat": "encours", "taches": [{ "nom": "Calcul des trajectoires", "etat": "fait" }, { "nom": "Écran", "etat": "encours" }] },
             { "nom": "A6 Recette, partie 1" },
-            { "nom": "Partie 2 : vie des étoiles", "taches": ["Vieillissement et âge à la création", "Bonds de milliards d'années", "Planètes réchauffées ou avalées", "Supernova naturelle"] }
+            { "nom": "Partie 2 : vie des étoiles", "taches": ["Vieillissement et âge à la création", "Bonds de milliards d'années", "Planètes réchauffées ou avalées", "Supernova naturelle"] },
+            { "nom": "Essai par toi, puis reprise selon tes remarques" }
           ]
         },
         {

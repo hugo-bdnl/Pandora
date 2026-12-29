@@ -194,6 +194,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D195 | 2026-12-25 | Voir dans d'autres longueurs d'onde | **Calendrier validé** : règle « température et puissance, jamais une couleur fixe » dès E2.3 ; **V1** (proche infrarouge, chaleur, ultraviolet) entre E2.3 et E2.4 ; **V2** (rayons X) avec la partie 4 d'E2.4 ; **V3** (radio, micro-ondes, gamma) avec E3 ; atmosphères par bande en E4.2 | Demande de l'owner : « car tout ne se voit pas dans l'espace ». Le reste de `idee-vues-longueurs-onde.md` est une étude, pas une décision |
 | D196 | 2026-12-26 | Carte | **L'owner veut un système de carte « assez travaillé »**. Portée, place et usages : à discuter au cadrage ; rien n'est conçu d'ici là | « si c'est déjà prévu jsp, j'aimerais bien ajouter un système de map assez travaillé ». Notes : `notes-carte-et-galaxie.md` (sa branche l'appelait D176, numéro déjà pris) |
 | D197 | 2026-12-27 | Poussée d'E2.2a sur GitHub | **`feat/e2.2a` est poussée au fil des étapes**, sans redemander. La fusion et la poussée dans `main` restent soumises à son accord | « Oui, pousse sur feat/e2.2a au fil des étapes » |
+| D198 | 2026-12-29 | Clôture d'E2.2 | **L'owner teste lui-même le produit à la fin d'E2.2** (après E2.2b) et donne ses remarques ; un lot de reprise suit si besoin, avant de clore E2.2 et de commencer E2.3. Ses craintes portent surtout sur l'aspect visuel. |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
