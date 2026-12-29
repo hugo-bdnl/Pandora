@@ -14,17 +14,18 @@
 use std::collections::BTreeMap;
 
 use pandora_events::EventOrigin;
-use pandora_i18n::keys::{ui, world};
+use pandora_i18n::keys::{disruption, ui, world};
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::advance::tx29;
 use crate::command::UiCommand;
+use crate::disruption::is_body_limit;
 use crate::event_index::{EventIndex, MoonEvent, MoonEventKind, Pair};
 use crate::format::{shown_date, translate_if_known, utc_text};
-use crate::names::{is_moon, shown_name};
+use crate::names::{moon_until, shown_name};
 use crate::panels::absorbed::{self, Absorbed};
-use crate::panels::event_form::{FormRequest, request_open};
+use crate::panels::event_form::{FormRequest, kinds, request_open};
 use crate::panels::events::{self, journal};
 use crate::panels::impact_report;
 use crate::panels::system_report::banner;
@@ -392,8 +393,18 @@ fn plain_row(
         hint: catalog.tr(ui::TIME_CONFIRM_JUMP_HINT, &[]),
         command,
     });
-    let text = catalog.tr(&notice.key.0, &args);
-    let detail = detail_line(&shown, &text, catalog);
+    let full = notice
+        .event
+        .and_then(|id| index.get(id))
+        .is_some_and(|e| e.kind == kinds::DISRUPTION)
+        && is_body_limit(&notice.key.0, &notice.args);
+    let (text, detail) = if full {
+        (catalog.tr(disruption::TOO_MANY_BODIES, &[]), None)
+    } else {
+        let text = catalog.tr(&notice.key.0, &args);
+        let detail = detail_line(&shown, &text, catalog);
+        (text, detail)
+    };
     NoticeRow {
         notice: notice.clone(),
         members: vec![notice.clone()],
@@ -530,7 +541,11 @@ fn group_row(
         severity: NoticeSeverity::Warning,
         severity_label: severity_label(&NoticeSeverity::Warning, catalog),
         text: catalog.tr(
-            ui::NOTICE_TIDAL_GROUP,
+            if journal::is_star(view, pair.1) {
+                ui::NOTICE_TIDAL_STAR_GROUP
+            } else {
+                ui::NOTICE_TIDAL_GROUP
+            },
             &[
                 ("body", Arg::Str(&body)),
                 ("primary", Arg::Str(&primary)),
@@ -586,14 +601,20 @@ fn moon_groups(view: &UiView<'_>, index: &EventIndex) -> Vec<MoonGroup> {
     let mut groups = Vec::new();
     for kind in [MoonEventKind::Unbound, MoonEventKind::Collision] {
         for moon in index.moons_with(kind) {
-            // Une dissolution nomme sa lune ; un impact nomme deux corps, dont il faut reconnaître la lune.
-            if kind == MoonEventKind::Collision && !is_moon(view, moon) {
+            // Une dissolution nomme sa lune ; un impact nomme deux corps, dont il faut reconnaître la lune, telle qu'elle
+            // était alors : rompue ensuite, sa collision passée reste annoncée.
+            let was_moon_until = match kind {
+                MoonEventKind::Collision => moon_until(view, moon),
+                _ => Some(f64::INFINITY),
+            };
+            let Some(was_moon_until) = was_moon_until else {
                 continue;
-            }
+            };
             let events = index.moon_events(kind, moon);
             let until = events.partition_point(|e| e.epoch_tdb_s <= view.t_tdb_s);
             let mut kept = events[..until]
                 .iter()
+                .filter(|e| e.epoch_tdb_s <= was_moon_until)
                 .filter(|e| !view.event_statuses.skipped.contains_key(&e.id));
             let count = kept.clone().count();
             if let Some(last) = kept.next_back().copied() {
@@ -816,6 +837,20 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
         show_advance_row(ui, row, catalog, out);
         return;
     }
+    // TX-38 : les comptes sont en fin de phrase, la couper les perdrait.
+    if row
+        .notice
+        .report
+        .as_ref()
+        .is_some_and(|r| r.system.is_some())
+    {
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(severity_color(&row.severity), &row.severity_label);
+            ui.label(&row.text);
+        });
+        ui.horizontal_wrapped(|ui| row_buttons(ui, row, catalog, out));
+        return;
+    }
     // Texte à gauche, tronqué par « … » si trop long (texte complet au survol) ; boutons à droite, toujours entiers.
     egui::Sides::new().shrink_left().show(
         ui,
@@ -824,41 +859,44 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
             // Coupé, le texte entier est montré au survol par egui lui-même : une seule infobulle.
             ui.add(egui::Label::new(&row.text).truncate());
         },
-        |ui| {
-            if ui
-                .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
-                .clicked()
-            {
-                out.dismissed.extend(row.members.iter().cloned());
-            }
-            if let Some(offer) = &row.report
-                && ui.button(&offer.label).clicked()
-            {
-                events::request_report(ui.ctx(), offer.event);
-            }
-            if let Some(offer) = &row.goto
-                && ui.button(&offer.label).clicked()
-            {
-                out.commands.extend(offer.commands());
-            }
-            if let Some(offer) = &row.confirm
-                && tx29(
-                    ui.add_enabled(
-                        !crate::advance::locked(ui.ctx()),
-                        egui::Button::new(&offer.label),
-                    )
-                    .on_hover_text(&offer.hint),
-                    catalog,
-                )
-                .clicked()
-            {
-                out.commands.push(offer.command.clone());
-                out.dismissed.extend(row.members.iter().cloned());
-            }
-        },
+        |ui| row_buttons(ui, row, catalog, out),
     );
     if let Some(detail) = &row.detail {
         ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate());
+    }
+}
+
+/// Boutons d'une ligne : fermer, voir le rapport, aller à, confirmer.
+fn row_buttons(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut NoticeOutput) {
+    if ui
+        .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
+        .clicked()
+    {
+        out.dismissed.extend(row.members.iter().cloned());
+    }
+    if let Some(offer) = &row.report
+        && ui.button(&offer.label).clicked()
+    {
+        events::request_report(ui.ctx(), offer.event);
+    }
+    if let Some(offer) = &row.goto
+        && ui.button(&offer.label).clicked()
+    {
+        out.commands.extend(offer.commands());
+    }
+    if let Some(offer) = &row.confirm
+        && tx29(
+            ui.add_enabled(
+                !crate::advance::locked(ui.ctx()),
+                egui::Button::new(&offer.label),
+            )
+            .on_hover_text(&offer.hint),
+            catalog,
+        )
+        .clicked()
+    {
+        out.commands.push(offer.command.clone());
+        out.dismissed.extend(row.members.iter().cloned());
     }
 }
 

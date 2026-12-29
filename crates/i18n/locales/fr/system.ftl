@@ -48,6 +48,7 @@ ui-system-orbit-not-computed = orbite non calculée
 ui-system-temperature-not-computed = non calculée
 ui-system-temperature-unavailable = non disponible
 ui-system-temperature-no-emission = aucune émission
+ui-system-hours = { $value } h
 ui-system-days = { $value } j
 ui-system-years = { $value } { $count ->
         [one] an

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use egui_commonmark::CommonMarkCache;
 use pandora_data::StarRecord;
 use pandora_events::{EventLog, Report, SystemReport};
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{disruption as disruption_keys, ui};
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
     CategoryRegistry, EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState, Selection,
@@ -18,6 +18,7 @@ use crate::advance::{AdvanceFeed, AdvanceProgress};
 use crate::command::{ScaleMode, UiCommand};
 use crate::creator::{Draft, HostFeed};
 use crate::demo::{DemoDirector, DemoInput, FINAL_LEAD_S};
+use crate::disruption::DisruptionFeed;
 use crate::event_index::EventIndex;
 use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
 use crate::panels::event_form::{self, FormState};
@@ -292,6 +293,16 @@ impl Ui {
         self.advance = feed.progress;
         self.form
             .set_advance_info(feed.estimates, feed.departure_tdb_s);
+    }
+
+    /// Ce que l'hôte sait de la rupture : astre qui l'offre, prévision. Avant `frame`.
+    pub fn set_disruption_feed(&mut self, feed: DisruptionFeed) {
+        self.form.set_disruption_feed(feed);
+    }
+
+    /// Astre dont le formulaire « Forcer la rupture » attend la prévision.
+    pub fn disruption_target(&self) -> Option<ObjectId> {
+        self.form.disruption_target()
     }
 
     /// Date d'arrivée dont le formulaire « Avancer… » attend l'estimation (après `frame`).
@@ -645,9 +656,12 @@ impl Ui {
 
     fn inspector_panel(&self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
         let body = self.form.feed().body.as_ref();
-        let Some(model) = inspector::rows_with(view, &self.catalog, body) else {
+        let Some(mut model) = inspector::rows_with(view, &self.catalog, body) else {
             return Vec::new();
         };
+        if self.form.disruption_offered() == Some(model.object) {
+            model.disrupt_label = Some(self.catalog.tr(disruption_keys::BUTTON, &[]));
+        }
         let height =
             (ctx.content_rect().height() - INSPECTOR_BOTTOM_RESERVE).max(INSPECTOR_MIN_HEIGHT);
         framed(

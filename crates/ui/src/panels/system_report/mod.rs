@@ -22,8 +22,10 @@ use crate::ui::UiView;
 
 /// Position initiale des fenêtres à tableau : à droite du panneau « Rapports », points.
 pub(crate) const WINDOW_POS: [f32; 2] = [396.0, 76.0];
-/// Largeur initiale : les six colonnes sans défilement de côté, points.
-const WINDOW_WIDTH: f32 = 1200.0;
+/// Plus petite largeur de la fenêtre (titres et pied lisibles), points.
+const MIN_WIDTH: f32 = 560.0;
+/// Espace gardé entre la fenêtre et les bords de l'écran, cadre compris, points.
+const SCREEN_MARGIN: f32 = 32.0;
 
 /// Une fenêtre à tableau : `head` au-dessus des réglages, `above` en tête de la zone défilante. Vrai si elle se ferme.
 #[allow(clippy::too_many_arguments)]
@@ -44,11 +46,15 @@ pub(crate) fn window(
     egui::Window::new(title)
         .id(egui::Id::new(id))
         .default_pos(WINDOW_POS)
-        .default_width(WINDOW_WIDTH)
+        // La fenêtre prend la largeur du tableau : ni vide à droite, ni colonne cachée quand l'écran suffit.
+        .resizable(false)
         // Au-dessus du bandeau de notices et des panneaux de gauche.
         .order(egui::Order::Foreground)
         .open(&mut open)
         .show(ctx, |ui| {
+            let most = ui.ctx().content_rect().width() - SCREEN_MARGIN;
+            let wanted = draw::table_width(ui, &table, state.all_elements, catalog);
+            ui.set_width(wanted.max(MIN_WIDTH).min(most));
             head(ui);
             draw::table(ui, &table, &mut state.all_elements, catalog, above);
             ui.separator();

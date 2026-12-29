@@ -26,7 +26,8 @@ use crate::ui::UiView;
 
 /// Types d'événement qui rendent toujours un rapport, et le titre de celui-ci : sans eux, un rapport perdu ne se saurait
 /// pas. Un autre type n'est listé que tant que son rapport est gardé, sans code propre.
-const ALWAYS_REPORTED: [(&str, &str); 5] = [
+const ALWAYS_REPORTED: [(&str, &str); 6] = [
+    (kinds::DISRUPTION, event_keys::REPORT_DISRUPTION),
     (KIND_IMPACT, event_keys::REPORT_IMPACT),
     (KIND_TIDAL_WARNING, event_keys::REPORT_TIDAL),
     (kinds::SPAWN_BODY, event_keys::REPORT_SPAWN),

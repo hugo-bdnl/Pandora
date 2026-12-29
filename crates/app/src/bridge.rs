@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use pandora_content::categories::appearance;
+use pandora_content::categories::debris_cluster::DEBRIS_CLUSTER_ID;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_data::DataSet;
 use pandora_model::emission::{SUN_HORIZONS_ID, TEMPERATURE_SUN_NOMINAL_K};
@@ -110,6 +111,14 @@ impl ShapeTable {
         Self { by_object }
     }
 
+    /// Forme dessinée de l'objet `o`. Un amas de débris est une sphère, quel que soit l'astre qu'il était (`J_n = 0`).
+    pub fn shape_of_object(&self, o: &ObjectSample) -> Option<BodyShape> {
+        if is_debris_cluster(o) {
+            return None;
+        }
+        self.shape_of(o.id, o.radius_m)
+    }
+
     /// Forme dessinée de l'objet `id` au rayon courant `radius_m` de la simulation : `a k`, `c / a` (`BodyShape::from_pck`, règle de
     /// `nbody_aim.rs`). `None` : sphère.
     pub fn shape_of(&self, id: ObjectId, radius_m: f64) -> Option<BodyShape> {
@@ -121,6 +130,12 @@ impl ShapeTable {
             radius_m,
         )
     }
+}
+
+/// Astre rompu (CA-236) : identifiant, numéro Horizons et grandeurs d'aspect d'avant restent sur l'objet ; seule la
+/// catégorie le distingue, et rien d'autre ne doit choisir son aspect.
+fn is_debris_cluster(o: &ObjectSample) -> bool {
+    o.category.0 == DEBRIS_CLUSTER_ID
 }
 
 /// Clé de matériau d'un corps sans texture : sa catégorie, sauf si elle est aussi la clé d'un corps réel (`moon`), pour
@@ -191,15 +206,26 @@ pub fn bridge_without_points(state: &FrameState, shapes: &ShapeTable) -> Bridged
                 RenderHint::Point if o.radius_m > 0.0 => untextured_key(&o.category.0),
                 _ => return None,
             };
+            let cluster = is_debris_cluster(o);
+            // Ni carte, ni anneaux, ni atmosphère : tout cela suit la clé de matériau.
+            let material = if cluster {
+                DEBRIS_CLUSTER_ID.to_owned()
+            } else {
+                material
+            };
             Some(BodyDraw {
                 key: o.id.0,
                 position: o.position,
                 radius_m: o.radius_m,
                 orientation: o.orientation,
                 material: MaterialKey(material),
-                shape: shapes.shape_of(o.id, o.radius_m),
+                shape: shapes.shape_of_object(o),
                 emission: render_emission(o),
-                tint: o.tint.map(render_tint),
+                tint: if cluster {
+                    Some(Tint::debris_cluster())
+                } else {
+                    o.tint.map(render_tint)
+                },
             })
         })
         .collect();

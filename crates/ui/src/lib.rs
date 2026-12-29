@@ -6,6 +6,7 @@ pub mod advance;
 pub mod command;
 pub mod creator;
 pub mod demo;
+pub mod disruption;
 pub mod event_index;
 pub mod events_view;
 pub mod format;
@@ -18,6 +19,7 @@ pub mod ui;
 
 pub use advance::{AdvanceFeed, AdvanceProgress, Estimates, Wait};
 pub use command::{ScaleMode, UiCommand};
+pub use disruption::{DisruptionFeed, Forecast, ForecastError, ForecastView};
 pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,

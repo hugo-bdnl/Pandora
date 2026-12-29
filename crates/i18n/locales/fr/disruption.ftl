@@ -1,0 +1,12 @@
+ui-cluster-name = Amas de débris ({ $name })
+ui-cluster-second-name = Amas de débris 2 ({ $name })
+ui-disrupt-button = Forcer la rupture…
+ui-disrupt-title = Forcer la rupture de { $name }
+ui-disrupt-submit = Forcer la rupture
+ui-disrupt-one-cluster = Résultat prévu : un amas de débris.
+ui-disrupt-two-clusters = Résultat prévu : deux amas de débris.
+ui-disrupt-pending = Prévision en cours de calcul…
+ui-disrupt-unavailable = Rupture impossible à prévoir pour cet astre.
+ui-disrupt-at-shown-date = Prévision faite à la date affichée. À la date choisie, le résultat peut être différent.
+ui-disrupt-off-model-short = hors modèle
+ui-disrupt-too-many-bodies = Rupture ignorée : il y a trop d'astres dans la simulation pour la calculer. Supprimez des astres que vous avez créés, puis recommencez.

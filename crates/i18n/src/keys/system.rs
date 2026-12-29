@@ -44,6 +44,7 @@ pub const ORBIT_NOT_COMPUTED: &str = "ui-system-orbit-not-computed";
 pub const TEMPERATURE_NOT_COMPUTED: &str = "ui-system-temperature-not-computed";
 pub const TEMPERATURE_UNAVAILABLE: &str = "ui-system-temperature-unavailable";
 pub const TEMPERATURE_NO_EMISSION: &str = "ui-system-temperature-no-emission";
+pub const HOURS: &str = "ui-system-hours";
 pub const DAYS: &str = "ui-system-days";
 pub const YEARS: &str = "ui-system-years";
 pub const COUNTED: &str = "ui-system-counted";
@@ -100,6 +101,7 @@ pub const ALL: &[&str] = &[
     TEMPERATURE_NOT_COMPUTED,
     TEMPERATURE_UNAVAILABLE,
     TEMPERATURE_NO_EMISSION,
+    HOURS,
     DAYS,
     YEARS,
     COUNTED,

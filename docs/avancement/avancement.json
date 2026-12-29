@@ -1,18 +1,18 @@
 {
-  "maj": "2026-12-28",
-  "ici": ["E2", "E2.2", "A3 Planète déchirée"],
+  "maj": "2026-12-29",
+  "ici": ["E2", "E2.2", "A4 Supernova forcée"],
   "maintenant": "E2.2 est en développement : avancer de milliers d'années, faire exploser une étoile, déchirer une planète.",
   "prochain": [
-    "Planète déchirée à l'écran : aspect de l'amas de débris, boutons et rapport",
-    "Puis supernova et visiteurs interstellaires"
+    "Supernova forcée : ce que devient l'étoile, et quelles planètes restent",
+    "Puis visiteurs interstellaires et recette"
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-29", "texte": "Bouton « Forcer la rupture… » : la planète devient un amas de débris, avec prévision, rapport et annulation" },
     { "date": "2026-12-28", "texte": "Le moteur déchire une planète ou une lune trop proche d'un corps plus lourd, et les lunes ne sont plus données au mauvais astre près de deux étoiles" },
     { "date": "2026-12-28", "texte": "Rapport de système à l'écran : qui reste, qui part, qui est détruit, avec orbite et température avant et après" },
     { "date": "2026-12-28", "texte": "Le moteur sait dire quels astres restent, partent ou sont détruits après un événement, avec leur orbite et leur température" },
-    { "date": "2026-12-28", "texte": "Avance de 10 000 ans vérifiée : environ 3 minutes d'attente, positions proches de celles de la NASA, sauvegarde exacte" },
-    { "date": "2026-12-28", "texte": "Le bouton « Avancer… » fonctionne : durée ou date, attente estimée, arrêt en route et précision affichée" }
+    { "date": "2026-12-28", "texte": "Avance de 10 000 ans vérifiée : environ 3 minutes d'attente, positions proches de celles de la NASA, sauvegarde exacte" }
     ],
   "etapes": [
     {
@@ -73,8 +73,8 @@
             { "nom": "A0 Parties actuelles figées", "etat": "fait" },
             { "nom": "A1 Avancer jusqu'en 12 077", "etat": "fait", "taches": [{ "nom": "Calcul au-delà de 2076 et axe de la Terre", "etat": "fait" }, { "nom": "Saisir ces dates", "etat": "fait" }, { "nom": "Calcul d'une avance", "etat": "fait" }, { "nom": "Lunes et astéroïdes simplifiés", "etat": "fait" }, { "nom": "Bouton Avancer et précision affichée", "etat": "fait" }, { "nom": "Vérification sur 10 000 ans", "etat": "fait" }] },
             { "nom": "A2 Rapport de système", "etat": "fait", "taches": [{ "nom": "Calcul du rapport", "etat": "fait" }, { "nom": "Écran du rapport", "etat": "fait" }] },
-            { "nom": "A3 Planète déchirée", "etat": "encours", "taches": [{ "nom": "Calcul de la rupture", "etat": "fait" }, "Aspect de l'amas", "Écran"] },
-            { "nom": "A4 Supernova forcée" },
+            { "nom": "A3 Planète déchirée", "etat": "fait", "taches": [{ "nom": "Calcul de la rupture", "etat": "fait" }, { "nom": "Aspect de l'amas", "etat": "fait" }, { "nom": "Écran", "etat": "fait" }] },
+            { "nom": "A4 Supernova forcée", "etat": "encours" },
             { "nom": "A5 Visiteurs interstellaires" },
             { "nom": "A6 Recette, partie 1" },
             { "nom": "Partie 2 : vie des étoiles", "taches": ["Vieillissement et âge à la création", "Bonds de milliards d'années", "Planètes réchauffées ou avalées", "Supernova naturelle"] }

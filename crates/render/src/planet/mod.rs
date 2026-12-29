@@ -740,7 +740,8 @@ impl PlanetsPass {
             // Surface générée en service (corps créé à teinte unie) : le motif remplace la teinte, de même moyenne.
             let generated = body
                 .tint
-                .filter(|_| body.emission.is_none())
+                // Un amas n'en a jamais, même si un calcul fini trop tard en a laissé une sous son identifiant.
+                .filter(|t| body.emission.is_none() && t.class != crate::light::TintClass::Debris)
                 .and_then(|tint| self.surfaces.terms(body.key, tint.bond_albedo));
             let color = generated.map_or(color, |(mul, _)| [mul; 3]);
             self.instances.push(SphereInstance {

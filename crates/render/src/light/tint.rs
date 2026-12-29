@@ -6,11 +6,17 @@
 
 use crate::stars::color::LUMA_WEIGHTS;
 
+/// Réflectance lambertienne (linéaire, neutre) d'un amas de débris (D186 : corps gris et mat). **Choix d'aspect**, pas une
+/// mesure : ni albédo ni couleur d'un nuage de débris ne sont calculés.
+pub const DEBRIS_CLUSTER_GREY_REFLECTANCE: f32 = 0.2;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TintClass {
     Rock,
     Ice,
     Gas,
+    /// Amas de débris : gris neutre, jamais de surface générée.
+    Debris,
 }
 
 impl TintClass {
@@ -23,6 +29,7 @@ impl TintClass {
             Self::Ice => [0.93, 1.01, 1.10],
             // Beige.
             Self::Gas => [1.10, 0.99, 0.82],
+            Self::Debris => [1.0, 1.0, 1.0],
         }
     }
 }
@@ -35,6 +42,14 @@ pub struct Tint {
 }
 
 impl Tint {
+    /// Teinte d'un amas de débris.
+    pub fn debris_cluster() -> Self {
+        Self {
+            class: TintClass::Debris,
+            bond_albedo: DEBRIS_CLUSTER_GREY_REFLECTANCE,
+        }
+    }
+
     /// Réflectance linéaire RVB : luminance = albédo de Bond, aucun canal au-delà de 1 (près d'un albédo de 1 la couleur
     /// est ramenée vers le gris juste assez).
     pub fn reflectance(&self) -> [f32; 3] {

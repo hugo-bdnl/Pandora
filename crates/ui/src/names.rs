@@ -5,9 +5,12 @@ use std::collections::BTreeMap;
 use pandora_data::DataSet;
 use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
 use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
-use pandora_i18n::keys::ui;
-use pandora_i18n::{Catalog, Lang};
-use pandora_model::{CategoryRegistry, DynamicsRole, Object, ObjectId, ObjectStore, Provenance};
+use pandora_events::{DEBRIS_PROPERTY, EventEnvelope};
+use pandora_i18n::keys::{disruption as tx, ui};
+use pandora_i18n::{Arg, Catalog, Lang};
+use pandora_model::{
+    CategoryRegistry, DynamicsRole, Object, ObjectId, ObjectStore, PropertyKey, Provenance,
+};
 
 use crate::ui::UiView;
 use pandora_navigation::search::SearchEntry;
@@ -54,61 +57,160 @@ pub fn moon_names(ds: &DataSet) -> MoonNames {
         .collect()
 }
 
-/// Vrai si `id` est une lune : catégorie `moon` dans le monde, sinon (absorbée, retirée) présente dans les données.
+/// Plage des identifiants des seconds amas d'une rupture (`content::events::disruption`) : sous le premier identifiant
+/// d'exécution, dans la plage des masses-tests. Leur décalage redonne l'astre rompu (test de bout en bout d'`app`).
+const FRAGMENT_ID_BASE: u64 = 1 << 31;
+const FRAGMENT_ID_SPAN: u64 = 1 << 30;
+/// Type d'événement d'une rupture (`content::events::disruption::KIND`).
+pub(crate) const KIND_DISRUPTION: &str = "disruption";
+
+/// Astre rompu dont `id` est le second amas ; `None` pour tout autre identifiant.
+pub fn fragment_of(id: u64) -> Option<u64> {
+    let offset = id
+        .checked_sub(FRAGMENT_ID_BASE)
+        .filter(|o| *o < 2 * FRAGMENT_ID_SPAN)?;
+    Some(match offset.checked_sub(FRAGMENT_ID_SPAN) {
+        None => offset,
+        Some(runtime) => FIRST_RUNTIME_OBJECT_ID + runtime,
+    })
+}
+
+/// Masse-test du catalogue (ou de charge) : ni un corps des données, ni un objet créé, ni un second amas.
+pub fn is_catalog_body(id: u64) -> bool {
+    (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) && fragment_of(id).is_none()
+}
+
+/// L'objet est-il un amas de débris ?
+pub fn is_cluster(object: &Object) -> bool {
+    object
+        .properties
+        .contains_key(&PropertyKey::new(DEBRIS_PROPERTY))
+}
+
+/// Rupture au journal qui nomme `id` et que l'hôte n'ignore pas, à la date affichée.
+fn disruption_of<'a>(view: &UiView<'a>, id: u64) -> Option<&'a EventEnvelope> {
+    let names =
+        |e: &EventEnvelope| e.payload.get("object").and_then(serde_json::Value::as_u64) == Some(id);
+    view.event_log.iter().find(|e| {
+        e.kind.0 == KIND_DISRUPTION
+            && e.epoch_tdb_s <= view.t_tdb_s
+            && !view.event_statuses.skipped.contains_key(&e.id)
+            && names(e)
+    })
+}
+
+/// Jusqu'à quelle date `id` a été une lune : infinie si elle l'est encore, celle de sa rupture sinon ; `None` : jamais.
+pub(crate) fn moon_until(view: &UiView<'_>, id: u64) -> Option<f64> {
+    if is_moon(view, id) {
+        return Some(f64::INFINITY);
+    }
+    let broken = disruption_of(view, id)?;
+    let recorded = broken.payload.pointer("/record/category");
+    let moon = view.moon_names.contains_key(&ObjectId(id))
+        || recorded.and_then(serde_json::Value::as_str) == Some(MOON_CATEGORY);
+    moon.then_some(broken.epoch_tdb_s)
+}
+
+/// Vrai si `id` est une lune : catégorie `moon` dans le monde, sinon (absorbée, retirée) présente dans les données et
+/// jamais rompue.
 pub fn is_moon(view: &UiView<'_>, id: u64) -> bool {
     match view.objects.get(ObjectId(id)) {
         Some(o) => o.category.0 == MOON_CATEGORY,
-        None => view.moon_names.contains_key(&ObjectId(id)),
+        None => view.moon_names.contains_key(&ObjectId(id)) && disruption_of(view, id).is_none(),
     }
 }
 
-/// Nom affiché d'un objet par identifiant : son nom courant s'il existe, sinon celui des données (traduit), sinon `#id`.
+fn data_name(catalog: &Catalog, name: &str) -> String {
+    translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
+        .unwrap_or_else(|| name.to_owned())
+}
+
+/// Nom donné à la création d'un objet qui n'est plus au monde.
+fn created_name<'a>(view: &UiView<'a>, id: u64) -> Option<&'a str> {
+    view.event_log
+        .iter()
+        .filter(|e| e.payload.get("object").and_then(|v| v.as_u64()) == Some(id))
+        .find_map(|e| e.payload.get("name").and_then(|v| v.as_str()))
+}
+
+pub(crate) fn cluster_name(catalog: &Catalog, body: &str, second: bool) -> String {
+    let key = if second {
+        tx::SECOND_CLUSTER
+    } else {
+        tx::CLUSTER
+    };
+    catalog.tr(key, &[("name", Arg::Str(body))])
+}
+
+/// Nom du second amas d'un astre nommé `name` par le moteur : traduit si l'astre vient des données.
+pub(crate) fn second_cluster_name(catalog: &Catalog, of: u64, name: &str) -> String {
+    let body = if of < FIRST_RUNTIME_OBJECT_ID {
+        data_name(catalog, name)
+    } else {
+        name.to_owned()
+    };
+    cluster_name(catalog, &body, true)
+}
+
+/// Nom d'un objet qui n'est plus au monde, amas compris ; `None` si rien ne le nomme.
+fn gone_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> Option<String> {
+    let known = |id: u64| {
+        view.body_names
+            .get(&ObjectId(id))
+            .or_else(|| view.moon_names.get(&ObjectId(id)))
+            .map(|name| data_name(catalog, name))
+            .or_else(|| created_name(view, id).map(str::to_owned))
+    };
+    if let Some(of) = fragment_of(id) {
+        let body = known(of).unwrap_or_else(|| format!("#{of}"));
+        return Some(cluster_name(catalog, &body, true));
+    }
+    let name = known(id)?;
+    Some(if disruption_of(view, id).is_some() {
+        cluster_name(catalog, &name, false)
+    } else {
+        name
+    })
+}
+
+/// Nom affiché d'un objet par identifiant : son nom courant s'il existe, sinon celui des données (traduit) ou de sa
+/// création, sinon `#id`.
 pub fn shown_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
     if let Some(o) = view.objects.get(ObjectId(id)) {
         return display_name(o, catalog);
     }
-    match view.moon_names.get(&ObjectId(id)) {
-        Some(name) => translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
-            .unwrap_or_else(|| name.clone()),
-        None => format!("#{id}"),
-    }
+    gone_name(view, catalog, id).unwrap_or_else(|| format!("#{id}"))
 }
 
 /// Nom d'une partie d'un impact : l'objet s'il existe encore, sinon le corps des données, sinon le nom donné à sa
 /// création, sinon « Astéroïde du catalogue » pour un petit corps du catalogue.
 pub fn party_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
-    let object = ObjectId(id);
-    if let Some(o) = view.objects.get(object) {
+    if let Some(o) = view.objects.get(ObjectId(id)) {
         return display_name(o, catalog);
     }
-    if let Some(name) = view.body_names.get(&object) {
-        return translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
-            .unwrap_or_else(|| name.clone());
-    }
-    if (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) {
+    if is_catalog_body(id) {
         return catalog.tr(ui::REPORT_CATALOG_BODY, &[]);
     }
-    let created = view
-        .event_log
-        .iter()
-        .filter(|e| e.payload.get("object").and_then(|v| v.as_u64()) == Some(id))
-        .find_map(|e| e.payload.get("name").and_then(|v| v.as_str()));
-    if let Some(name) = created {
-        return name.to_owned();
-    }
-    shown_name(view, catalog, id)
+    gone_name(view, catalog, id).unwrap_or_else(|| format!("#{id}"))
 }
 
 /// Nom affiché : clé `body-<nom anglais en minuscules>` si l'objet a un `horizons_id` et que la clé existe,
-/// `Object::name` tel quel sinon (objet créé par l'utilisateur).
+/// `Object::name` tel quel sinon (objet créé par l'utilisateur). Un amas de débris le dit, et le second amas d'un astre
+/// se distingue du premier.
 pub fn display_name(object: &Object, catalog: &Catalog) -> String {
-    if object.horizons_id.is_some()
-        && let Some(name) =
-            translate_if_known(catalog, &format!("body-{}", object.name.to_lowercase()))
-    {
-        return name;
+    if let Some(of) = fragment_of(object.id.0).filter(|_| is_cluster(object)) {
+        return second_cluster_name(catalog, of, &object.name);
     }
-    object.name.clone()
+    let name = if object.horizons_id.is_some() {
+        data_name(catalog, &object.name)
+    } else {
+        object.name.clone()
+    };
+    if is_cluster(object) {
+        cluster_name(catalog, &name, false)
+    } else {
+        name
+    }
 }
 
 /// Un objet de l'index : ses noms anglais et français puis `Object::name`, sans doublon, dans cet ordre.

@@ -45,6 +45,7 @@ ui-system-orbit-not-computed = orbit not computed
 ui-system-temperature-not-computed = not computed
 ui-system-temperature-unavailable = not available
 ui-system-temperature-no-emission = no emission
+ui-system-hours = { $value } h
 ui-system-days = { $value } d
 ui-system-years = { $value } yr
 ui-system-counted = Asteroids and other small bodies: { $list }

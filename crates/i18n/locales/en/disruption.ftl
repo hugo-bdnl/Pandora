@@ -1,0 +1,12 @@
+ui-cluster-name = Debris cluster ({ $name })
+ui-cluster-second-name = Debris cluster 2 ({ $name })
+ui-disrupt-button = Force disruption…
+ui-disrupt-title = Force the disruption of { $name }
+ui-disrupt-submit = Force disruption
+ui-disrupt-one-cluster = Expected result: one debris cluster.
+ui-disrupt-two-clusters = Expected result: two debris clusters.
+ui-disrupt-pending = Computing the forecast…
+ui-disrupt-unavailable = The disruption of this body cannot be forecast.
+ui-disrupt-at-shown-date = Forecast made at the date shown. At the chosen date, the result may differ.
+ui-disrupt-off-model-short = off-model
+ui-disrupt-too-many-bodies = Disruption ignored: there are too many bodies in the simulation to compute it. Remove some bodies you created, then try again.

@@ -13,6 +13,7 @@ pub mod creator_eval;
 pub mod creator_host;
 pub mod creator_preview;
 pub mod dispatch;
+pub mod disruption_host;
 pub mod driver;
 pub mod e21_scene;
 pub mod file_dialog;

@@ -16,6 +16,7 @@ use crate::creator_eval::{
     Equilibrium, body_info, equilibrium_of, evaluate_draft, lit_by_two_stars, with_context,
 };
 use crate::creator_preview::OrbitPreview;
+use crate::disruption_host::DisruptionHost;
 
 /// Quand le temps défile ou que le monde avance, une saisie inchangée est réévaluée au plus à cette période.
 const REFRESH: Duration = Duration::from_millis(250);
@@ -103,12 +104,16 @@ pub struct CreatorHost {
     lit: Option<(ObjectId, bool)>,
     /// Le fil de calcul a disparu : plus aucune réponse ne viendra.
     lost: bool,
+    /// « Forcer la rupture » : offre et prévision, fournies avec le reste de ce que l'image reçoit.
+    disruption: DisruptionHost,
+    registries: Option<Arc<Registries>>,
 }
 
 impl CreatorHost {
     pub fn new(registries: Arc<Registries>) -> Self {
         let (jobs, job_rx) = channel();
         let (done_tx, done) = channel();
+        let kept = Arc::clone(&registries);
         let spawned = std::thread::Builder::new()
             .name("creator-eval".to_owned())
             .spawn(move || run(registries, job_rx, done_tx));
@@ -126,6 +131,8 @@ impl CreatorHost {
             revisions: 0,
             lit: None,
             lost: false,
+            disruption: DisruptionHost::default(),
+            registries: Some(kept),
         }
     }
 
@@ -144,6 +151,8 @@ impl CreatorHost {
             revisions: 0,
             lit: None,
             lost: false,
+            disruption: DisruptionHost::default(),
+            registries: None,
         }
     }
 
@@ -201,6 +210,11 @@ impl CreatorHost {
     /// Avant l'interface : réponse à la saisie, corps sélectionné, vitesse réelle (`None` en pause).
     pub fn before_ui(&mut self, ui: &mut Ui, input: &FrameInput<'_>, actual_warp: Option<f64>) {
         self.receive();
+        if let Some(registries) = &self.registries {
+            let selected = input.selected_object();
+            self.disruption
+                .before_ui(ui, input.view.as_ref(), selected, registries, input.t_tdb_s);
+        }
         ui.set_feed(HostFeed {
             evaluation: self.evaluation.clone(),
             body: self.body(input),

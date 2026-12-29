@@ -6,6 +6,7 @@ pub mod bodies;
 pub mod coords;
 pub mod creator;
 pub mod data;
+pub mod disruption;
 pub mod events;
 pub mod impact;
 pub mod model;
@@ -24,6 +25,7 @@ const PARTS: &[&[&str]] = &[
     coords::ALL,
     creator::ALL,
     data::ALL,
+    disruption::ALL,
     events::ALL,
     impact::ALL,
     model::ALL,

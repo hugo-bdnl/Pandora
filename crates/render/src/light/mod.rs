@@ -18,7 +18,7 @@ pub use photometry_v::{PM13_NODES, RHO_V_MAX_K, RHO_V_MIN_K, is_extrapolated, rh
 pub use received::{
     BodyLights, MAX_EXACT_SECONDARIES, MAX_SECONDARY_SLOTS, ReceivedLights, dominant,
 };
-pub use tint::{Tint, TintClass};
+pub use tint::{DEBRIS_CLUSTER_GREY_REFLECTANCE, Tint, TintClass};
 
 use crate::photometry;
 use crate::stars::color;

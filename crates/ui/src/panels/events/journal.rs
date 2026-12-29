@@ -9,19 +9,21 @@
 use std::collections::BTreeSet;
 
 use pandora_events::{EventEnvelope, EventKey, EventOrigin};
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{disruption, events as ev, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
-use pandora_model::{EventId, ObjectId};
+use pandora_model::{BadgeKind, EventId, ObjectId};
 use serde_json::Value;
 
 use crate::advance::tx29;
 use crate::command::UiCommand;
+use crate::disruption::is_body_limit;
 use crate::event_index::{
     KIND_DISSOLVE, KIND_IMPACT, KIND_MOON_UNBOUND_NOTICE, KIND_TIDAL_WARNING, is_moon_notice,
     tidal_pair,
 };
 use crate::format::translate_if_known;
 use crate::panels::event_form::kinds;
+use crate::panels::inspector::badge_color;
 use crate::ui::UiView;
 
 /// Valeur affichée quand un champ n'existe pas.
@@ -30,6 +32,7 @@ const MISSING: &str = "—";
 const LINES_PER_ROW: f32 = 2.0;
 /// Retrait d'une entrée dépliée d'un groupe, points.
 const MEMBER_INDENT: f32 = 16.0;
+const STAR_CATEGORY: &str = "star";
 
 /// Une paire de marée : (primaire, secondaire), identifiants d'objet.
 pub type Pair = (u64, u64);
@@ -61,6 +64,8 @@ pub struct Group {
     pub body: String,
     /// Nom du corps dont la limite est franchie (le primaire).
     pub primary: String,
+    /// Le corps sous la limite est une étoile : son propre texte.
+    pub star: bool,
     /// Entrées de la paire, dans l'ordre du journal ; jamais vide.
     pub members: Vec<Row>,
 }
@@ -87,7 +92,11 @@ impl Group {
         let count = i64::try_from(until).unwrap_or(i64::MAX);
         GroupText {
             summary: catalog.tr(
-                ui::JOURNAL_TIDAL_GROUP,
+                if self.star {
+                    ui::JOURNAL_TIDAL_STAR_GROUP
+                } else {
+                    ui::JOURNAL_TIDAL_GROUP
+                },
                 &[
                     ("body", Arg::Str(&self.body)),
                     ("primary", Arg::Str(&self.primary)),
@@ -195,6 +204,17 @@ pub(crate) fn creation_key(env: &EventEnvelope) -> Option<&'static str> {
     }
 }
 
+/// Étoile par sa catégorie au monde ; disparue, par sa création.
+pub(crate) fn is_star(view: &UiView<'_>, id: u64) -> bool {
+    match view.objects.get(ObjectId(id)) {
+        Some(o) => o.category.0 == STAR_CATEGORY,
+        None => view.event_log.iter().any(|e| {
+            u64_field(&e.payload, "object") == Some(id)
+                && creation_key(e) == Some(ui::JOURNAL_CREATION_STAR)
+        }),
+    }
+}
+
 /// Ce que dit une ligne : l'objet, vers où voler, et la paire si c'est une marée.
 struct Subject {
     object: String,
@@ -217,7 +237,9 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
         },
     };
     match env.kind.0.as_str() {
-        kinds::MODIFY_BODY | kinds::REMOVE_BODY => named(u64_field(p, "object")),
+        kinds::MODIFY_BODY | kinds::REMOVE_BODY | kinds::DISRUPTION => {
+            named(u64_field(p, "object"))
+        }
         KIND_IMPACT => named(u64_field(p, "target")),
         KIND_DISSOLVE => dissolve_subject(p, view, catalog),
         kinds::SPAWN_BODY | kinds::CREATE_BODY | kinds::CREATE_SYSTEM => Subject {
@@ -325,6 +347,7 @@ fn build(view: &UiView<'_>, catalog: &Catalog) -> Vec<Entry> {
                     pair,
                     body: object_name(view, catalog, pair.1),
                     primary: object_name(view, catalog, pair.0),
+                    star: is_star(view, pair.1),
                     members: vec![row],
                 }));
             }
@@ -392,12 +415,37 @@ pub struct RowText {
     pub historical_hint: Option<String>,
     /// Bulle d'aide d'un événement de la simulation, qui renvoie à sa cause.
     pub cancel_hint: Option<String>,
+    /// Rupture « hors modèle » appliquée : marque courte et sa phrase (TX-45).
+    pub off_model: Option<(String, String)>,
+}
+
+/// Le moteur écrit `record` à l'application : il ne se lit que pour un événement appliqué, et à l'image, car la charge
+/// utile change sans que l'identité de l'événement change.
+fn off_model_mark(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> Option<(String, String)> {
+    if row.kind != kinds::DISRUPTION || status_of(row, view) != Status::Applied {
+        return None;
+    }
+    let envelope = view.event_log.iter().nth(row.number.checked_sub(1)?)?;
+    envelope
+        .payload
+        .pointer("/record/off_model")
+        .and_then(Value::as_bool)
+        .filter(|off| *off)?;
+    Some((
+        catalog.tr(disruption::OFF_MODEL_SHORT, &[]),
+        catalog.tr(ev::WARNING_DISRUPTION_OFF_MODEL, &[]),
+    ))
 }
 
 fn skip_texts(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> (String, Option<String>) {
     let Some(skip) = view.event_statuses.skipped.get(&row.id) else {
         return (catalog.tr(ui::EVENT_STATUS_SKIPPED, &[]), None);
     };
+    if row.kind == kinds::DISRUPTION && is_body_limit(&skip.key.0, &skip.args) {
+        let reason = catalog.tr(disruption::TOO_MANY_BODIES, &[]);
+        let status = catalog.tr(ui::JOURNAL_SKIP_REASON, &[("reason", Arg::Str(&reason))]);
+        return (status, None);
+    }
     let args: Vec<(&str, Arg<'_>)> = skip
         .args
         .iter()
@@ -446,6 +494,7 @@ pub fn row_text(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> RowText {
         historical: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL, &[])),
         historical_hint: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL_HINT, &[])),
         cancel_hint: (!user).then(|| catalog.tr(ui::JOURNAL_CANCEL_CAUSE_HINT, &[])),
+        off_model: off_model_mark(row, view, catalog),
     }
 }
 
@@ -524,6 +573,10 @@ fn event_line(
             origin.on_hover_text(hint);
         }
         let status = ui.label(&text.status);
+        if let Some((mark, hint)) = &text.off_model {
+            ui.label(egui::RichText::new(mark).color(badge_color(BadgeKind::Modified)))
+                .on_hover_text(hint);
+        }
         if let Some(detail) = &text.detail {
             status.on_hover_text(detail);
             ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate());

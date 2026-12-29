@@ -1010,7 +1010,7 @@ fn review4_the_remnant_mention_follows_the_table_not_the_cause() {
 }
 
 #[test]
-fn review5_an_ellipse_never_reads_as_one_and_the_periods_share_their_unit() {
+fn review5_an_ellipse_never_reads_as_one_and_each_period_takes_its_own_unit() {
     let orbit = |e: f64, period_d: f64| {
         values(
             vec![body(1, "Sun-X")],
@@ -1035,7 +1035,7 @@ fn review5_an_ellipse_never_reads_as_one_and_the_periods_share_their_unit() {
     };
     let text = full(orbit(0.99996, 400.0), orbit(0.999_999_999, 100.0), Lang::Fr);
     assert!(text.contains("e : 0,99996 → 0,999999999"), "{text}");
-    assert!(text.contains("P : 1,10 an → 0,274 an"), "{text}");
+    assert!(text.contains("P : 1,10 an → 100,0 j"), "{text}");
     let years = |a: f64, b: f64, lang| full(orbit(0.1, a * 365.25), orbit(0.1, b * 365.25), lang);
     let fr = years(1.99, 2.0, Lang::Fr);
     assert!(fr.contains("P : 1,99 an → 2,00 ans"), "{fr}");

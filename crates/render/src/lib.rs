@@ -32,7 +32,7 @@ pub mod validation;
 
 pub use device::{AdapterInfo, PresentModeRequest, RenderError, RendererConfig, probe_adapter};
 pub use frame::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey, RenderFrame, StarDraw};
-pub use light::{Emission, LightSource, Tint, TintClass};
+pub use light::{DEBRIS_CLUSTER_GREY_REFLECTANCE, Emission, LightSource, Tint, TintClass};
 pub use pandora_coords::CameraView;
 pub use preview::PreviewDraw;
 pub use submit::{Capture, FrameTimings, Renderer, UiPaint};

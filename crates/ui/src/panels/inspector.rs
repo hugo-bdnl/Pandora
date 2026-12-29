@@ -2,8 +2,9 @@
 //! (`show`). Cinq lignes (nom, masse, rayon, vitesse héliocentrique, distance au Soleil), chacune avec son unité,
 //! son badge de provenance et le détail de son origine.
 
+use pandora_events::OFF_MODEL_PROPERTY;
 use pandora_i18n::Catalog;
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{events as ev, ui};
 use pandora_model::{
     BadgeKind, DynamicsRole, Fidelity, Object, ObjectId, Provenance, Region, SelectedState,
     Selection, StateVector, keys,
@@ -18,7 +19,7 @@ use crate::format::{
     translate_if_known,
 };
 use crate::map_coverage::{MapCoverage, percent_text};
-use crate::names::display_name;
+use crate::names::{display_name, is_cluster};
 use crate::panels::event_form::{FormRequest, request_open};
 use crate::panels::events::journal::creation_key;
 use crate::panels::inspector_creator;
@@ -72,6 +73,8 @@ pub struct InspectorModel {
     pub modify_label: String,
     pub remove_label: String,
     pub aim_label: String,
+    /// « Forcer la rupture… » : posé quand l'hôte l'offre pour cet astre.
+    pub disrupt_label: Option<String>,
     /// Précision annoncée après 2076 (CA-224) ; vide jusque-là.
     pub precision: Vec<String>,
     /// Limites du modèle et de l'éclairage (TX-11, TX-16).
@@ -133,6 +136,7 @@ pub fn rows_with(
         modify_label: catalog.tr(ui::INSPECTOR_MODIFY, &[]),
         remove_label: catalog.tr(ui::INSPECTOR_REMOVE, &[]),
         aim_label: catalog.tr(ui::INSPECTOR_AIM, &[]),
+        disrupt_label: None,
         rows: [
             Some(name_row(object, &ctx)),
             Some(mass_row(
@@ -156,7 +160,25 @@ pub fn rows_with(
         }),
         notes: Vec::new(),
     };
+    if is_cluster(object) {
+        return Some(cluster_marks(model, object, catalog));
+    }
     Some(inspector_creator::complete(model, view, object, body, &ctx))
+}
+
+/// Un amas de débris : TX-41, et TX-45 sur son nom s'il est « hors modèle ». Ni astre du créateur, ni température.
+fn cluster_marks(mut model: InspectorModel, object: &Object, catalog: &Catalog) -> InspectorModel {
+    model
+        .notes
+        .push(catalog.tr(ev::WARNING_DISRUPTION_DISPERSAL, &[]));
+    let off_model = object
+        .properties
+        .contains_key(&pandora_model::PropertyKey::new(OFF_MODEL_PROPERTY));
+    if off_model && let Some(name) = model.rows.first_mut() {
+        name.marks
+            .push(catalog.tr(ev::WARNING_DISRUPTION_OFF_MODEL, &[]));
+    }
+    model
 }
 
 /// Selection d'un objet qui n'est plus dans `ObjectStore` (EF-20 : corps supprimé) : à retirer.
@@ -623,6 +645,11 @@ fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel, catalog: &Catalog) {
         }
         if tx29(ui.button(&model.aim_label), catalog).clicked() {
             request_open(ui.ctx(), FormRequest::Aim(model.object));
+        }
+        if let Some(label) = &model.disrupt_label
+            && tx29(ui.button(label), catalog).clicked()
+        {
+            request_open(ui.ctx(), FormRequest::Disrupt(model.object));
         }
     });
 }

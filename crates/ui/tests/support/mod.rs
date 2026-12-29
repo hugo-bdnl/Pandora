@@ -60,6 +60,11 @@ pub fn categories() -> CategoryRegistry {
             DynamicsRole::Massive,
         ),
         ("asteroid", ui::CATEGORY_ASTEROID, DynamicsRole::Massive),
+        (
+            "debris_cluster",
+            ui::CATEGORY_DEBRIS_CLUSTER,
+            DynamicsRole::Massive,
+        ),
         ("test_mass", ui::CATEGORY_TEST_MASS, DynamicsRole::TestMass),
     ];
     all.into_iter()

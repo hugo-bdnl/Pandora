@@ -5,8 +5,8 @@ use pandora_i18n::keys::system as tx;
 use pandora_i18n::{Arg, Catalog};
 
 use super::values::{distance_text, host_text, orbit_text, temperature_text};
-use super::words::{body_name, verdict_key, verdict_text};
-use crate::format::{fixed, utc_text};
+use super::words::{body_name, verdict_key, verdict_text, with_cluster_names};
+use crate::format::{MISSING, fixed};
 use crate::ui::UtcView;
 
 /// Une ligne du tableau.
@@ -78,16 +78,35 @@ fn counted(report: &SystemReport, catalog: &Catalog) -> Option<String> {
     (!list.is_empty()).then(|| catalog.tr(tx::COUNTED, &[("list", Arg::Str(&list.join(" · ")))]))
 }
 
+/// Borne de période : la seconde suffit (la colonne est une date, pas une mesure).
+fn to_the_second(t_tdb_s: f64, utc_of: fn(f64) -> Option<UtcView>) -> String {
+    utc_of(t_tdb_s).map_or_else(
+        || MISSING.to_owned(),
+        |u| {
+            format!(
+                "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+                u.year,
+                u.month,
+                u.day,
+                u.hour,
+                u.minute,
+                u.second.floor() as u32
+            )
+        },
+    )
+}
+
 /// Le tableau de `report`, dans la langue de `catalog`.
 pub fn model(
     report: &SystemReport,
     catalog: &Catalog,
     utc_of: fn(f64) -> Option<UtcView>,
 ) -> SystemTable {
+    let report = &with_cluster_names(report, catalog);
     let on_demand = report.cause == SystemCause::OnDemand;
     let mut bodies: Vec<&BodyReport> = report.bodies.iter().collect();
     bodies.sort_by_key(|b| rank(b));
-    let date = |t| utc_text(t, utc_of).unwrap_or_else(|| crate::format::MISSING.to_owned());
+    let date = |t| to_the_second(t, utc_of);
     let mut notes = vec![catalog.tr(tx::TEMPERATURE_NOTE, &[])];
     if report.bodies.iter().any(|b| b.remnant.is_some()) {
         notes.push(catalog.tr(tx::TEMPERATURE_SUPERNOVA, &[]));

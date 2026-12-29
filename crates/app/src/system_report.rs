@@ -6,11 +6,10 @@ use std::sync::Arc;
 
 use pandora_content::events::impact;
 use pandora_content::system_report::expected_cause;
-use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
-use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
 use pandora_events::{EventEnvelope, EventLog};
 use pandora_model::EventId;
 use pandora_ui::Ui;
+use pandora_ui::names::is_catalog_body;
 use pandora_world::HostNotice;
 
 /// Impact d'un corps du catalogue : jamais une étoile. Ils arrivent par milliers, et `expected_cause` relit le journal
@@ -21,7 +20,7 @@ pub(crate) fn is_catalog_impact(event: &EventEnvelope) -> bool {
             .payload
             .get("projectile")
             .and_then(serde_json::Value::as_u64)
-            .is_some_and(|id| (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id))
+            .is_some_and(is_catalog_body)
 }
 
 /// Événements du journal qui ont dû produire un rapport de système.
@@ -44,6 +43,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use pandora_content::events::{remove, spawn};
+    use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
     use pandora_events::{EventKind, EventOrigin, SystemCause, SystemReport};
     use pandora_i18n::{Catalog, Lang};
     use serde_json::{Value, json};

@@ -8,6 +8,7 @@
 
 pub mod advance;
 pub mod creator;
+pub mod disrupt;
 pub mod draw;
 mod draw_body;
 pub mod fidelity;
@@ -30,7 +31,9 @@ use crate::advance::{Estimates, tx29};
 use crate::command::UiCommand;
 use crate::creator::{BodyInfo, CoreRefusal, CreatorKind, Draft, HostFeed};
 use crate::demo::fresh_notices;
+use crate::disruption::DisruptionFeed;
 use crate::event_index::EventIndex;
+use crate::names::is_cluster;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 pub use number::parse_number;
@@ -45,6 +48,7 @@ pub mod kinds {
     pub const SPAWN_BODY: &str = "spawn-body";
     pub const REMOVE_BODY: &str = "remove-body";
     pub const SET_FIDELITY: &str = "set-fidelity";
+    pub const DISRUPTION: &str = "disruption";
     pub const CREATE_BODY: &str = "create-body";
     pub const CREATE_SYSTEM: &str = "create-system";
 }
@@ -64,6 +68,8 @@ pub enum FormRequest {
     Remove(ObjectId),
     /// Fidélité de la région (décision Q2).
     Fidelity,
+    /// Forcer la rupture de l'astre (EF-65).
+    Disrupt(ObjectId),
     /// Créer une étoile ou une planète de la liste de D154 (spec 005 P1, P2).
     Create(CreatorKind),
 }
@@ -87,6 +93,7 @@ pub enum Form {
     Fidelity(fidelity::FidelityState),
     Creator(Box<creator::CreatorState>),
     Advance(advance::AdvanceState),
+    Disrupt(disrupt::DisruptState),
 }
 
 /// Q4 : un tir visé créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en
@@ -215,6 +222,8 @@ pub struct FormState {
     estimates: Option<Estimates>,
     /// Départ de la partie, pour le même formulaire.
     departure_tdb_s: Option<f64>,
+    /// Rupture : astre qui l'offre et prévision de l'hôte.
+    disruption: DisruptionFeed,
 }
 
 fn build(
@@ -229,7 +238,10 @@ fn build(
     };
     let exists = |id: ObjectId| view.objects.get(id).is_some().then_some(id);
     Some(match request {
-        FormRequest::Modify(id) => match body.filter(|b| b.object == id && b.creator) {
+        // Un amas n'est plus un astre du créateur : seuls les champs d'un corps restent.
+        FormRequest::Modify(id) => match body.filter(|b| {
+            b.object == id && b.creator && view.objects.get(id).is_some_and(|o| !is_cluster(o))
+        }) {
             Some(info) => Form::Creator(Box::new(creator::CreatorState::modify(
                 view, catalog, info,
             )?)),
@@ -246,6 +258,7 @@ fn build(
         }
         FormRequest::Remove(id) => Form::Remove(remove::RemoveState::new(exists(id)?)),
         FormRequest::Fidelity => Form::Fidelity(fidelity::FidelityState::new(view)?),
+        FormRequest::Disrupt(id) => Form::Disrupt(disrupt::DisruptState::new(exists(id)?)),
         FormRequest::Advance(target) => Form::Advance(advance::AdvanceState::new(view, target)),
     })
 }
@@ -312,6 +325,29 @@ impl FormState {
 
     pub fn feed(&self) -> &HostFeed {
         &self.feed
+    }
+
+    /// Ce que l'hôte sait de la rupture, avant l'image.
+    pub fn set_disruption_feed(&mut self, feed: DisruptionFeed) {
+        self.disruption = feed;
+        if let (Some(Form::Disrupt(state)), Some(forecast)) = (&mut self.form, feed.forecast)
+            && forecast.object == state.object
+        {
+            state.forecast = Some(forecast);
+        }
+    }
+
+    /// Astre qui offre « Forcer la rupture ».
+    pub fn disruption_offered(&self) -> Option<ObjectId> {
+        self.disruption.offered
+    }
+
+    /// Astre dont le formulaire ouvert attend la prévision.
+    pub fn disruption_target(&self) -> Option<ObjectId> {
+        match &self.form {
+            Some(Form::Disrupt(state)) => Some(state.object),
+            _ => None,
+        }
     }
 
     /// Attentes estimées, fournies avant l'image.
@@ -498,6 +534,8 @@ impl FormState {
             Some(Form::Modify(s)) => view.objects.get(s.object).is_none(),
             Some(Form::Remove(s)) => view.objects.get(s.object).is_none(),
             Some(Form::Creator(s)) => s.modify.is_some_and(|id| view.objects.get(id).is_none()),
+            // Rompu entre-temps (marée) : plus rien à forcer.
+            Some(Form::Disrupt(s)) => view.objects.get(s.object).is_none_or(is_cluster),
             _ => false,
         };
         if gone { self.close() } else { Vec::new() }
@@ -510,6 +548,7 @@ impl FormState {
             Some(Form::Remove(s)) => remove::submission(s, view),
             Some(Form::Fidelity(s)) => fidelity::submission(s, view),
             Some(Form::Creator(s)) => creator::payload::submission(s, view),
+            Some(Form::Disrupt(s)) => disrupt::submission(s, view),
             Some(Form::Advance(_)) | None => {
                 Err(FormRefusal::new(Field::Form, Reason::NothingChanged))
             }

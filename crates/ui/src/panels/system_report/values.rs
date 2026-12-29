@@ -10,6 +10,7 @@ use crate::format::{AU_M, DisplayUnit, MISSING, fixed, format_value};
 
 /// Sous cette longueur (0,01 au), une distance se lit en km.
 const SHORT_LENGTH_M: f64 = 0.01 * AU_M;
+const HOUR_S: f64 = 3_600.0;
 const DAY_S: f64 = 86_400.0;
 /// Année julienne, s.
 const YEAR_S: f64 = 365.25 * DAY_S;
@@ -25,15 +26,17 @@ fn length(value_m: f64, catalog: &Catalog) -> String {
     format_value(value_m, unit, catalog.lang())
 }
 
-/// Jours ou années, au choix de l'appelant : une paire avant / après garde la même unité.
-fn period(value_s: f64, in_years: bool, catalog: &Catalog) -> String {
+/// Heures sous un jour, jours sous une année, années au-delà : chaque valeur garde un nombre lisible.
+fn period(value_s: f64, catalog: &Catalog) -> String {
     if !value_s.is_finite() {
         return MISSING.to_owned();
     }
-    let (key, value) = if in_years {
+    let (key, value) = if value_s >= YEAR_S {
         (tx::YEARS, value_s / YEAR_S)
-    } else {
+    } else if value_s >= DAY_S {
         (tx::DAYS, value_s / DAY_S)
+    } else {
+        (tx::HOURS, value_s / HOUR_S)
     };
     // Trois chiffres significatifs sous 1, deux décimales sous 10, une au-delà (les années gardent deux sous 100).
     let decimals = match value {
@@ -60,14 +63,6 @@ fn eccentricity(value: f64, catalog: &Catalog) -> String {
     number(value, decimals, catalog)
 }
 
-/// L'une des deux périodes dépasse une année.
-fn periods_in_years(row: &BodyReport) -> bool {
-    [&row.before, &row.after]
-        .into_iter()
-        .flatten()
-        .any(|v| matches!(&v.motion, Motion::Bound(el) if el.period_s >= YEAR_S))
-}
-
 fn number(value: f64, decimals: usize, catalog: &Catalog) -> String {
     if value.is_finite() {
         fixed(value, decimals, catalog.lang())
@@ -80,33 +75,26 @@ fn speed(value_m_per_s: f64, catalog: &Catalog) -> String {
     format_value(value_m_per_s, DisplayUnit::KmPerS, catalog.lang())
 }
 
-/// Ce qui est commun aux deux instants d'une ligne.
-#[derive(Clone, Copy)]
-struct Shown {
-    all: bool,
-    in_years: bool,
-}
-
 /// `(symbole, valeur)` des éléments : `a` et `e` toujours, `i`, `P` et `q` à la demande. Les symboles sont les mêmes
 /// dans les deux langues, comme les unités.
-fn elements(el: &Elements, shown: Shown, catalog: &Catalog) -> Vec<(&'static str, String)> {
+fn elements(el: &Elements, all: bool, catalog: &Catalog) -> Vec<(&'static str, String)> {
     let mut out = vec![
         ("a", length(el.semi_major_axis_m, catalog)),
         ("e", eccentricity(el.eccentricity, catalog)),
     ];
-    if shown.all {
+    if all {
         let inclination = format_value(el.inclination_rad, DisplayUnit::Deg, catalog.lang());
         out.push(("i", inclination));
-        out.push(("P", period(el.period_s, shown.in_years, catalog)));
+        out.push(("P", period(el.period_s, catalog)));
         out.push(("q", length(el.periapsis_m, catalog)));
     }
     out
 }
 
-fn motion_text(values: Option<&BodyValues>, shown: Shown, catalog: &Catalog) -> String {
+fn motion_text(values: Option<&BodyValues>, all: bool, catalog: &Catalog) -> String {
     let speed_line = |key, v| catalog.tr(key, &[("speed", Arg::Str(&speed(v, catalog)))]);
     match values.map(|v| &v.motion) {
-        Some(Motion::Bound(el)) => elements(el, shown, catalog)
+        Some(Motion::Bound(el)) => elements(el, all, catalog)
             .iter()
             .map(|(symbol, value)| format!("{symbol} {value}"))
             .collect::<Vec<_>>()
@@ -136,17 +124,13 @@ fn motion_text(values: Option<&BodyValues>, shown: Shown, catalog: &Catalog) -> 
 /// Même hôte et deux ellipses : un élément par ligne, « avant → après ». Sinon les deux mouvements, l'un sous l'autre.
 pub(super) fn orbit_text(row: &BodyReport, all: bool, catalog: &Catalog) -> String {
     let (before, after) = (row.before.as_ref(), row.after.as_ref());
-    let shown = Shown {
-        all,
-        in_years: periods_in_years(row),
-    };
     if let (Some(Motion::Bound(a)), Some(Motion::Bound(b))) =
         (before.map(|v| &v.motion), after.map(|v| &v.motion))
         && row.same_host()
     {
-        return elements(a, shown, catalog)
+        return elements(a, all, catalog)
             .iter()
-            .zip(elements(b, shown, catalog))
+            .zip(elements(b, all, catalog))
             .map(|((symbol, was), (_, is))| {
                 let value = format!("{was} → {is}");
                 catalog.tr(
@@ -158,8 +142,8 @@ pub(super) fn orbit_text(row: &BodyReport, all: bool, catalog: &Catalog) -> Stri
             .join("\n");
     }
     let (was, is) = (
-        motion_text(before, shown, catalog),
-        motion_text(after, shown, catalog),
+        motion_text(before, all, catalog),
+        motion_text(after, all, catalog),
     );
     if was == MISSING && is == MISSING {
         return was;
@@ -173,7 +157,11 @@ fn pair(row: &BodyReport, value: impl Fn(&BodyValues) -> String) -> (String, Str
     (shown(&row.before), shown(&row.after))
 }
 
+/// « avant → après » ; une seule marque quand aucune des deux valeurs n'existe.
 fn arrow((was, is): (String, String)) -> String {
+    if was == MISSING && is == MISSING {
+        return was;
+    }
     format!("{was} → {is}")
 }
 

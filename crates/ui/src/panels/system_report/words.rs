@@ -1,15 +1,27 @@
 //! Mots du rapport de système : noms des astres, hôtes, cause et verdicts (TX-39, EVA § 4). Aucun littéral affiché.
 
+use std::collections::BTreeSet;
+
 use pandora_events::{
-    BodyRef, BodyReport, Remnant, SystemCause, SystemReport, Verdict, VerdictNote,
+    BodyRef, BodyReport, BodyValues, Remnant, SystemCause, SystemReport, Verdict, VerdictNote,
 };
 use pandora_i18n::keys::{system as tx, ui};
 use pandora_i18n::{Arg, Catalog};
+use pandora_model::ObjectId;
 
 use crate::format::{MISSING, translate_if_known};
+use crate::names::{cluster_name, fragment_of, second_cluster_name};
+
+/// Catégorie d'un amas (`content::categories::debris_cluster`).
+const DEBRIS_CLUSTER: &str = "debris_cluster";
 
 /// Nom d'un astre tel qu'il était : traduit s'il vient des données, sinon celui que l'utilisateur lui a donné.
 pub(super) fn body_name(body: &BodyRef, catalog: &Catalog) -> String {
+    // Le second amas porte le nom de l'astre rompu : il le dit (le premier garde le nom de l'astre au rapport, qui le
+    // juge « rompu »).
+    if let Some(of) = fragment_of(body.id.0) {
+        return second_cluster_name(catalog, of, &body.name);
+    }
     if body.horizons_id.is_some()
         && let Some(name) =
             translate_if_known(catalog, &format!("body-{}", body.name.to_lowercase()))
@@ -17,6 +29,48 @@ pub(super) fn body_name(body: &BodyRef, catalog: &Catalog) -> String {
         return name;
     }
     body.name.clone()
+}
+
+/// `report` avec le nom d'amas sur tout astre déjà rompu avant lui, en ligne comme en hôte (EF-65 (4)). Celui que ce rapport
+/// juge « rompu » garde le nom de l'astre.
+pub(super) fn with_cluster_names(report: &SystemReport, catalog: &Catalog) -> SystemReport {
+    let clusters: BTreeSet<ObjectId> = report
+        .bodies
+        .iter()
+        .filter(|b| b.category.0 == DEBRIS_CLUSTER && b.verdict != Verdict::Disrupted)
+        .map(|b| b.body.id)
+        .filter(|id| fragment_of(id.0).is_none())
+        .collect();
+    let named = |body: &BodyRef| {
+        if !clusters.contains(&body.id) {
+            return body.clone();
+        }
+        BodyRef {
+            id: body.id,
+            name: cluster_name(catalog, &body_name(body, catalog), false),
+            horizons_id: None,
+        }
+    };
+    let values = |v: &Option<BodyValues>| {
+        v.as_ref().map(|v| BodyValues {
+            host: v.host.iter().map(named).collect(),
+            ..v.clone()
+        })
+    };
+    let bodies = report
+        .bodies
+        .iter()
+        .map(|b| BodyReport {
+            body: named(&b.body),
+            before: values(&b.before),
+            after: values(&b.after),
+            ..b.clone()
+        })
+        .collect();
+    SystemReport {
+        bodies,
+        ..report.clone()
+    }
 }
 
 /// « A », « A et B », « A, B, C » ; « — » sans astre.

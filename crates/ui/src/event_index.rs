@@ -8,12 +8,11 @@
 
 use std::collections::BTreeMap;
 
-use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
-use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
 use pandora_events::{EventEnvelope, EventLog, EventOrigin};
 use pandora_model::EventId;
 use serde_json::Value;
 
+use crate::names::is_catalog_body;
 use crate::panels::event_form::kinds;
 
 /// Type d'événement des avertissements de marée (`content::events::tidal_warning::KIND`).
@@ -66,13 +65,6 @@ pub fn tidal_pair(envelope: &EventEnvelope) -> Option<Pair> {
     }
     let field = |name: &str| envelope.payload.get(name).and_then(Value::as_u64);
     Some((field("primary")?, field("secondary")?))
-}
-
-/// Vrai si `projectile` est une masse-test du catalogue (ou de charge) : leurs identifiants précèdent ceux des objets
-/// créés à l'exécution et suivent ceux des corps (`pandora_data`). Elle a quitté le monde quand son rapport arrive :
-/// seul son identifiant le dit encore.
-fn is_catalog_body(id: u64) -> bool {
-    (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id)
 }
 
 /// (astre touché, projectile du catalogue) d'un impact ; `None` pour tout autre événement.

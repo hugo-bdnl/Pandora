@@ -79,7 +79,7 @@ pub fn nav_targets_with(
     let targets = valid
         .into_iter()
         .map(|o| {
-            let real = shapes.shape_of(o.id, o.radius_m);
+            let real = shapes.shape_of_object(o);
             let drawn = real.map(|s| s.scaled(radius_scale));
             NavTarget {
                 id: o.id,
