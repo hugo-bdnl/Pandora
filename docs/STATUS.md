@@ -36,8 +36,8 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. **A6 recette** (`006-e2.2a-evenements-avance.validation.md` : 41 CA sur 45, aucun FAIL). Barrière complète verte : niveau courant 3427/3427, niveau lent 62/62, Python, clippy ×2, fmt ; couverture tenue. TX-50 et § 5 de la spec amendés. Reste :
-   - CA-254, jamais lancée : `measurements/e22a-final/PROTOCOLE.md`, répétition (≈ 30 min), puis campagne (≈ 1 h 10) sur commit propre. **Accord owner à redemander (PC libre)**, aucun agent ni `cargo` actif.
+1. **A6 recette** (`006-e2.2a-evenements-avance.validation.md` : 41 CA sur 45, un FAIL : CA-254). Barrière complète verte : niveau courant 3427/3427, niveau lent 62/62, Python, clippy ×2, fmt ; couverture tenue. TX-50 et § 5 de la spec amendés. Reste :
+   - **CA-254 : campagne jouée sur `628e60a`, un seuil manqué** (`measurements/e22a-final/official/LECTURE.md`) : débit de la référence, 0,1 % de retard contre 0,03 % en E2.1, une passe sur trois sous 0,999 an/s ; cause (code ou machine) non établie. Tout le reste tenu, avance comprise. Suite proposée : `Pandora-0.0.0-e21f` et `-e22f` en alternance (≈ 15 min, PC libre), accord owner à obtenir.
    - Captures KA5 (reste, amas, visiteur) à valider par l'owner ; démonstrations CA-223 et CA-251.
    - Clôture : barrière à rejouer seulement si du code change. Puis accord owner pour `main`. A4 enregistre les données d'E2.3 (PO-11).
 2. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182. À la fin d'E2.2 : essai du produit par l'owner, puis reprise selon ses remarques, surtout visuelles (D198).
@@ -45,7 +45,7 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## En attente owner
 
-Mesure de fluidité CA-254 : quand laisser le PC libre 1 h 40. R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
+CA-254 : comparaison E2.1 et E2.2a, PC libre 15 min. Quatre images envoyées, à valider (KA5). R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
 
 ## Suivis
 

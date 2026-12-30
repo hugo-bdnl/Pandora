@@ -1,0 +1,94 @@
+{
+  "checks": [
+    {
+      "ca": "254-RESTES",
+      "name": "banc e22a_final_bench",
+      "status": "PASS",
+      "measured": "code 0, 80 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-RESTES",
+      "name": "débit, cas reference",
+      "status": "INFO",
+      "measured": "1.4745 an/s, 10036 objets",
+      "threshold": "consigné",
+      "tol": "KA4",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-RESTES",
+      "name": "débit, cas destroyed",
+      "status": "INFO",
+      "measured": "1.7517 an/s, 10035 objets",
+      "threshold": "consigné",
+      "tol": "KA4",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-RESTES",
+      "name": "débit, cas remnant",
+      "status": "INFO",
+      "measured": "1.7072 an/s, 10036 objets",
+      "threshold": "consigné",
+      "tol": "KA4",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-RESTES",
+      "name": "débit, cas remnant-close",
+      "status": "INFO",
+      "measured": "0.3712 an/s, 10037 objets",
+      "threshold": "consigné",
+      "tol": "KA4",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "e22-restes",
+  "perf": {
+    "restes": [
+      {
+        "case": "reference",
+        "measured": "1.4745",
+        "bodies": "10036",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "destroyed",
+        "measured": "1.7517",
+        "bodies": "10035",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "remnant",
+        "measured": "1.7072",
+        "bodies": "10036",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "remnant-close",
+        "measured": "0.3712",
+        "bodies": "10037",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      }
+    ],
+    "commit": "628e60addf68a6ce607f2ef33b2378c96fb7006d",
+    "official": true
+  }
+}

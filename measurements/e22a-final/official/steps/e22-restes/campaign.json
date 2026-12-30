@@ -1,0 +1,40 @@
+{
+  "perf": {
+    "restes": [
+      {
+        "case": "reference",
+        "measured": "1.4745",
+        "bodies": "10036",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "destroyed",
+        "measured": "1.7517",
+        "bodies": "10035",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "remnant",
+        "measured": "1.7072",
+        "bodies": "10036",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      },
+      {
+        "case": "remnant-close",
+        "measured": "0.3712",
+        "bodies": "10037",
+        "years": "3",
+        "rounds": "3",
+        "threads": "12"
+      }
+    ],
+    "commit": "628e60addf68a6ce607f2ef33b2378c96fb7006d",
+    "official": true
+  }
+}

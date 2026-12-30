@@ -1,0 +1,220 @@
+{
+  "checks": [
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 1] date demandée atteinte",
+      "status": "PASS",
+      "measured": "9999.79 ans",
+      "threshold": "10000 ans",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 1] fenêtre d'avance mesurée",
+      "status": "PASS",
+      "measured": "219.0 s",
+      "threshold": ">= 60 s",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 1] images pendant l'avance, médiane",
+      "status": "PASS",
+      "measured": "165.8 i/s",
+      "threshold": ">= 60 i/s",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 1] images > 25 ms pendant l'avance",
+      "status": "ALERT",
+      "measured": "2 sur 35575, pire 27.6 ms",
+      "threshold": "aucune due à la physique",
+      "tol": "ENF-20",
+      "detail": "à attribuer à la main",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 2] date demandée atteinte",
+      "status": "PASS",
+      "measured": "9999.79 ans",
+      "threshold": "10000 ans",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 2] fenêtre d'avance mesurée",
+      "status": "PASS",
+      "measured": "217.8 s",
+      "threshold": ">= 60 s",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 2] images pendant l'avance, médiane",
+      "status": "PASS",
+      "measured": "165.7 i/s",
+      "threshold": ">= 60 i/s",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 2] images > 25 ms pendant l'avance",
+      "status": "ALERT",
+      "measured": "2 sur 35358, pire 34.7 ms",
+      "threshold": "aucune due à la physique",
+      "tol": "ENF-20",
+      "detail": "à attribuer à la main",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 3] date demandée atteinte",
+      "status": "PASS",
+      "measured": "9999.79 ans",
+      "threshold": "10000 ans",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 3] fenêtre d'avance mesurée",
+      "status": "PASS",
+      "measured": "219.4 s",
+      "threshold": ">= 60 s",
+      "tol": "validité",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 3] images pendant l'avance, médiane",
+      "status": "PASS",
+      "measured": "165.8 i/s",
+      "threshold": ">= 60 i/s",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "254-AVANCE",
+      "name": "[passe 3] images > 25 ms pendant l'avance",
+      "status": "ALERT",
+      "measured": "3 sur 35635, pire 44.9 ms",
+      "threshold": "aucune due à la physique",
+      "tol": "ENF-20",
+      "detail": "à attribuer à la main",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "e22-avance",
+  "perf": {
+    "commit": "628e60addf68a6ce607f2ef33b2378c96fb7006d",
+    "official": true
+  }
+}
