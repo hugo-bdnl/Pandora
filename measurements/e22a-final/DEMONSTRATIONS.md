@@ -31,7 +31,7 @@ Pour la version longue, **+ 10 000 ans** prend environ 3 min 35.
 
 À juger : comprend-on ce qui sera gardé et l'attente avant de lancer ? L'attente annoncée est-elle honnête ?
 
-## Joué par l'orchestrateur, 2026-12-30 (accord owner), verdict owner attendu
+## Joué par l'orchestrateur, 2026-12-30 (accord owner), validé par l'owner (D202)
 
 Les deux parcours, avec le pilote souris (`tools/q3/drive.ps1`), sur ce produit. Clavier : une seule fois, pour chercher « Terre » (hors critères). Captures
 locales : `.cache/demo-e22a/`.
