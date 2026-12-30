@@ -6,7 +6,7 @@
     "Recette de la partie 1 : les deux démonstrations avec toi, puis la clôture",
     "Puis la partie 2 : la vie des étoiles"
   ],
-  "attente": ["Essayer l'avance longue et la création d'un visiteur"],
+  "attente": ["Donner ton avis sur les deux démonstrations jouées pour toi"],
   "journal": [
     { "date": "2026-12-30", "texte": "Images validées : étoile à neutrons, trou noir, amas de débris et 3I/ATLAS. La nouvelle version est aussi fluide que la précédente" },
     { "date": "2026-12-30", "texte": "Mesure de fluidité jouée : 165 images par seconde partout, même pendant une avance de 10 000 ans ; un seuil manqué de peu, le temps affiché prend 0,1 % de retard" },
