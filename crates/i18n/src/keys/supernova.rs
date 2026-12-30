@@ -15,8 +15,6 @@ pub const BLACK_HOLE: &str = "event-warning-supernova-black-hole";
 pub const STAR_MERGER: &str = "event-warning-star-merger";
 /// Fusion avec un reste (TX-66).
 pub const REMNANT_MERGER: &str = "event-warning-remnant-merger";
-/// Arguments : ratio.
-pub const ENERGY: &str = "event-supernova-energy";
 pub const DESTRUCTION_POSSIBLE: &str = "event-supernova-destruction-possible";
 pub const INSIDE_MAX_RADIUS: &str = "event-supernova-inside-max-radius";
 pub const STAR_MASS: &str = "supernova-star-mass";
@@ -90,7 +88,6 @@ pub const ALL: &[&str] = &[
     BLACK_HOLE,
     STAR_MERGER,
     REMNANT_MERGER,
-    ENERGY,
     DESTRUCTION_POSSIBLE,
     INSIDE_MAX_RADIUS,
     STAR_MASS,

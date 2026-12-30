@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-30 (E2.2a : A6 recette en pause, reprise dans une nouvelle conversation)_
+_Mis à jour : 2026-12-30 (E2.2a : A6 recette, vérifications hors mesure closes)_
 
 ## Phase
 
@@ -36,18 +36,16 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. **A6 recette, en pause (owner, 2026-12-30)** ; accord owner pour `main` ensuite. Travail de l'agent QA dans le dernier commit `wip:` de `feat/e2.2a`, **local, non relu, non poussé** (à regrouper avant de pousser). Journaux et scripts : `.cache/reprise-a6/` (`a6_*.log`, `gate6.sh`, `un_seul_cargo.py`, `fg.ps1`).
-   - Joué : niveau courant 3420/3421 (l'échec, `e22a_section6_texts`, repris ensuite), niveau lent 63/63, Python 763 dont 1 échec corrigé depuis (`e22f`, 10/10), clippy ×2 et fmt propres. Solution de 3I relue chez JPL, inchangée. CA-252 : deux tests écrits.
-   - Couverture : tests joués (1777/1778), rapport non produit ; données dans `D:/Projects/pandora-cov-target`. Échec `u4_replay_budget::n3b_*`, test chronométré, vert en niveau courant : ralenti par l'instrumentation ? à vérifier.
-   - Reste : relire tests et outils ; remplir les `@@…@@` de `006-e2.2a-evenements-avance.validation.md` ; `couverture/LECTURE.md` (≥ 80 %) ; CA-253, TX-50 : la phrase entière n'est pas affichée, son contenu l'est (colonne, légende et limites de l'onglet « Énergie reçue ») : proposition, amender la spec plutôt que le code ; § 5 de la spec, étoile A sans reste (protocole § 6).
-   - CA-254 : jamais lancée. `measurements/e22a-final/PROTOCOLE.md` : répétition (≈ 30 min), commit propre, campagne (≈ 1 h 10). L'accord donné le 2026-12-30 a été suivi d'une pause : redemander si le PC est libre, aucun agent ni `cargo` actif.
-   - Puis captures KA5 (reste, amas, visiteur) à valider par l'owner, démonstrations CA-223 et CA-251, barrière complète et niveau lent à la clôture. A4 enregistre les données d'E2.3 (PO-11).
+1. **A6 recette** (`006-e2.2a-evenements-avance.validation.md` : 41 CA sur 45, aucun FAIL). Barrière complète verte : niveau courant 3427/3427, niveau lent 62/62, Python, clippy ×2, fmt ; couverture tenue. TX-50 et § 5 de la spec amendés. Reste :
+   - CA-254, jamais lancée : `measurements/e22a-final/PROTOCOLE.md`, répétition (≈ 30 min), puis campagne (≈ 1 h 10) sur commit propre. **Accord owner à redemander (PC libre)**, aucun agent ni `cargo` actif.
+   - Captures KA5 (reste, amas, visiteur) à valider par l'owner ; démonstrations CA-223 et CA-251.
+   - Clôture : barrière à rejouer seulement si du code change. Puis accord owner pour `main`. A4 enregistre les données d'E2.3 (PO-11).
 2. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182. À la fin d'E2.2 : essai du produit par l'owner, puis reprise selon ses remarques, surtout visuelles (D198).
 3. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.
 
 ## En attente owner
 
-R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
+Mesure de fluidité CA-254 : quand laisser le PC libre 1 h 40. R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
 
 ## Suivis
 

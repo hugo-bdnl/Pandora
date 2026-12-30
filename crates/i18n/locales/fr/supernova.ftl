@@ -11,7 +11,6 @@ event-warning-supernova-beyond-model = Masse au-delà de 100 M☉ : hors du doma
 event-warning-supernova-black-hole = Trou noir : lumière non déviée
 event-warning-star-merger = Pas d'explosion : deux étoiles ordinaires forment une étoile plus massive. Vous pouvez la faire exploser.
 event-warning-remnant-merger = Fusion avec un reste : estimation. Toute la masse est gardée ; en réalité, une grande part de l'étoile serait sans doute éjectée.
-event-supernova-energy = Énergie reçue : { $ratio } fois celle qui disperserait l'astre (borne haute). Aucun seuil de destruction n'est publié ; poussée des débris non calculée.
 event-supernova-destruction-possible = destruction possible, estimation
 event-supernova-inside-max-radius = Dans la nature, l'étoile l'aurait sans doute avalée avant.
 supernova-star-mass = Masse de l'étoile avant

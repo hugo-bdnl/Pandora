@@ -217,6 +217,44 @@ mod tests {
         );
     }
 
+    /// Un astre réel rompu ou explosé garde son `horizons_id` : il ne doit pas garder sa texture.
+    #[test]
+    fn debris_and_remnants_never_keep_the_texture_of_the_real_body() {
+        let real = Object {
+            horizons_id: Some("399".to_owned()),
+            ..named("Earth")
+        };
+        let all: [(&dyn Category, &str); 3] = [
+            (&DebrisCluster, "category-debris-cluster"),
+            (&NeutronStar, "category-neutron-star"),
+            (&BlackHole, "category-black-hole"),
+        ];
+        for (category, label) in all {
+            assert_eq!(category.label().0, label);
+            assert_eq!(category.dynamics_role(), DynamicsRole::Massive);
+            assert_eq!(
+                category.render_hint(&real),
+                RenderHint::Sphere { texture: None },
+                "{label}"
+            );
+        }
+    }
+
+    /// Un trou noir n'émet rien : température et luminosité peuvent être nulles, et ne se modifient pas.
+    #[test]
+    fn only_a_black_hole_may_have_no_temperature_and_no_luminosity() {
+        for key in [keys::LUMINOSITY, keys::EFFECTIVE_TEMPERATURE] {
+            let find = |c: &dyn Category| {
+                let spec = c.properties().iter().find(|p| p.key.0 == key);
+                spec.map(|p| (p.min_si, p.editable)).expect("grandeur")
+            };
+            assert_eq!(find(&BlackHole), (0.0, false), "{key}");
+            for other in [&NeutronStar as &dyn Category, &DebrisCluster] {
+                assert!(find(other).0 > 0.0, "{key}");
+            }
+        }
+    }
+
     fn with(values: &[(&str, f64, Unit)]) -> Object {
         let mut object = named("p");
         let provenance = object.provenance.clone();

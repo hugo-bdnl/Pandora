@@ -40,6 +40,7 @@ not (
   | (binary_id(=pandora-world::e22_long_advance) & test(=ca220_asteroids_at_three_thousand_years))
   | (binary_id(=pandora-world::e22_long_advance) & test(=ca220_asteroids_at_ten_thousand_years))
   | (binary_id(=pandora-world::e22a_recette) & test(=ca227_a_game_saved_in_12000_continues_bit_for_bit))
+  | (binary_id(=pandora-world::e22a_ca252) & test(=ca252_a_game_with_every_e22a_event_reloads_and_continues_bit_for_bit))
   | (binary_id(=pandora-world::p5a_event_journal) & test(=p14_two_ten_year_runs_with_events_rewind_and_cancel_hash_equal))
   | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_300_representative_phases))
   | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_81))

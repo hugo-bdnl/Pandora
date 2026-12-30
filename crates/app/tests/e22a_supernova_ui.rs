@@ -115,7 +115,13 @@ fn p2_the_sun_destroyed_sheet_forecast_banner_report_and_cancel() {
     product.wait_for(&product.tr("ui-system-footer"));
     fits(&mut product, "ui-supernova-window");
     let energy = product.tr("ui-supernova-tab-energy");
+    // TX-50 : la légende et les limites, dans l'onglet « Énergie reçue » seulement.
+    let tx50 = ["ui-supernova-energy-caption", "ui-supernova-energy-limits"].map(|k| product.tr(k));
+    assert!(!tx50.iter().any(|t| product.shows(t)), "hors de l'onglet");
     product.click(&energy);
+    for text in &tx50 {
+        product.wait_for(text);
+    }
     product.wait_for(&product.tr("event-supernova-destruction-possible"));
     product.wait_for("Destroy Earth…");
     fits(&mut product, "ui-supernova-window");

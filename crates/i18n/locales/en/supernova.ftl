@@ -11,7 +11,6 @@ event-warning-supernova-beyond-model = Mass above 100 M☉: outside the model's 
 event-warning-supernova-black-hole = Black hole: light not bent
 event-warning-star-merger = No explosion: two ordinary stars form a more massive star. You can make it explode.
 event-warning-remnant-merger = Merger with a remnant: estimate. All the mass is kept; in reality, much of the star would probably be ejected.
-event-supernova-energy = Energy received: { $ratio } times the energy needed to disperse the body (upper bound). No destruction threshold is published; push of the ejecta not computed.
 event-supernova-destruction-possible = destruction possible, estimate
 event-supernova-inside-max-radius = In nature, the star would probably have swallowed it first.
 supernova-star-mass = Star mass before
