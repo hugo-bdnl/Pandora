@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-30 (E2.2a : A6 recette, vérifications hors mesure closes
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : spec 006 acceptée, développement.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D200 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D201 dernière).
 
 ## Cap
 
@@ -36,16 +36,16 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. **A6 recette** (`006-e2.2a-evenements-avance.validation.md` : 42 CA sur 45, un FAIL : CA-254). Barrière complète verte : niveau courant 3427/3427, niveau lent 62/62, Python, clippy ×2, fmt ; couverture tenue. TX-50 et § 5 de la spec amendés. Reste :
-   - **CA-254 : campagne jouée sur `628e60a`, un seuil manqué de peu** (`measurements/e22a-final/official/LECTURE.md`) : débit de la référence, une passe sur trois sous 0,999 an/s. Le code n'est pas en cause, E2.1 rejouée en alternance donne les mêmes valeurs (`ab-debit/LECTURE.md`). Acceptation de l'écart demandée à l'owner.
-   - Images KA5 validées (D200). Démonstrations CA-223 et CA-251 à faire.
+1. **A6 recette** (`006-e2.2a-evenements-avance.validation.md` : 43 CA sur 45, aucun FAIL). Barrière complète verte : niveau courant 3427/3427, niveau lent 62/62, Python, clippy ×2, fmt ; couverture tenue. TX-50 et § 5 de la spec amendés. Reste :
+   - CA-254 : campagne `628e60a`, un débit manqué de peu, dû au PC, écart accepté (D201). Images KA5 validées (D200).
+   - **Démonstrations CA-223 et CA-251 : à jouer par l'owner**, guide `measurements/e22a-final/DEMONSTRATIONS.md`, produit `D:\Projects\Pandora-jeu\Pandora-0.3.0-demo\pandora.exe` (hors dépôt).
    - Clôture : barrière à rejouer seulement si du code change. Puis accord owner pour `main`. A4 enregistre les données d'E2.3 (PO-11).
 2. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182. À la fin d'E2.2 : essai du produit par l'owner, puis reprise selon ses remarques, surtout visuelles (D198).
 3. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.
 
 ## En attente owner
 
-CA-254 : accepter l'écart de débit dû à la machine. Démonstrations CA-223 et CA-251. R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
+Démonstrations CA-223 et CA-251. R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
 
 ## Suivis
 

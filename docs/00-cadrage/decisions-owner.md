@@ -197,6 +197,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D198 | 2026-12-29 | Clôture d'E2.2 | **L'owner teste lui-même le produit à la fin d'E2.2** (après E2.2b) et donne ses remarques ; un lot de reprise suit si besoin, avant de clore E2.2 et de commencer E2.3. Ses craintes portent surtout sur l'aspect visuel. |
 | D199 | 2026-12-29 | « Voir le passage » d'un visiteur | **La vue montre le Soleil et la trajectoire du visiteur**, au lieu du visiteur seul vu de près | « Oui, le Soleil et la trajectoire du visiteur », après les captures d'A5b |
 | D200 | 2026-12-30 | Images d'E2.2a (KA5) et aspect d'un trou noir | **Les quatre images validées** (étoile à neutrons, trou noir, amas de débris, 3I/ATLAS). **Trou noir réaliste** : peu de matière autour, il reste un disque noir. Matière brillante et lumière déviée (D194, E2.4) prennent exemple sur des images réalistes ; la [photo de l'owner](https://share.google/IUQ8ACaHORiyimFoy) (illustration, Futura Sciences) n'est qu'une idée générale | « on laisse réaliste, […] si ça doit être un disque noir on laisse un disque noir » |
+| D201 | 2026-12-30 | Débit de la scène de référence, campagne d'E2.2a (CA-254) | **Écart accepté** : une passe sur trois juste sous 0,999 an/s (0,1 % de retard). Dû au PC : E2.1 rejouée en alternance donne les mêmes valeurs (`measurements/e22a-final/ab-debit/LECTURE.md`). Seuil inchangé | « oui j'accepte l'écart » |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
