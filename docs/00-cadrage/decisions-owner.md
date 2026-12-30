@@ -199,6 +199,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D200 | 2026-12-30 | Images d'E2.2a (KA5) et aspect d'un trou noir | **Les quatre images validées** (étoile à neutrons, trou noir, amas de débris, 3I/ATLAS). **Trou noir réaliste** : peu de matière autour, il reste un disque noir. Matière brillante et lumière déviée (D194, E2.4) prennent exemple sur des images réalistes ; la [photo de l'owner](https://share.google/IUQ8ACaHORiyimFoy) (illustration, Futura Sciences) n'est qu'une idée générale | « on laisse réaliste, […] si ça doit être un disque noir on laisse un disque noir » |
 | D201 | 2026-12-30 | Débit de la scène de référence, campagne d'E2.2a (CA-254) | **Écart accepté** : une passe sur trois juste sous 0,999 an/s (0,1 % de retard). Dû au PC : E2.1 rejouée en alternance donne les mêmes valeurs (`measurements/e22a-final/ab-debit/LECTURE.md`). Seuil inchangé | « oui j'accepte l'écart » |
 | D202 | 2026-12-30 | Démonstrations d'E2.2a (CA-223, CA-251) | **Validées** sur captures, jouées par l'orchestrateur à la demande de l'owner. Les cinq remarques d'usage (`measurements/e22a-final/DEMONSTRATIONS.md`) attendent la reprise d'après l'essai de fin d'E2.2 (D198) | « Validé » |
+| D203 | 2026-12-30 | Fusion d'E2.2a | **Fusion dans `main` et poussée sur GitHub** autorisées et faites (avance rapide) | « Oui, fusionne E2.2a dans main et pousse » |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

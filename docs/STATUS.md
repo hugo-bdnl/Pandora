@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-30 (E2.2a : recette close, 45 CA sur 45)_
+_Mis à jour : 2026-12-30 (E2.2a : close et fusionnée ; suite : E2.2b)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : close (D202), à fusionner dans `main`.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D202 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : close, fusionnée dans `main` et poussée (D202, D203).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D203 dernière).
 
 ## Cap
 
@@ -36,13 +36,13 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. **E2.2a close** (2026-12-30, 45 CA sur 45, `006-e2.2a-evenements-avance.validation.md`). Barrière complète et niveau lent verts le jour même, code du produit inchangé depuis. **Fusion dans `main` : accord owner attendu.** A4 enregistre les données d'E2.3 (PO-11). Version jouable : `D:\Projects\Pandora-jeu\Pandora-0.3.0-demo\pandora.exe` (hors dépôt).
+1. **E2.2a close** (2026-12-30, 45 CA sur 45, `006-e2.2a-evenements-avance.validation.md`). Barrière complète et niveau lent verts le jour même, code du produit inchangé depuis. Fusionnée dans `main` (D203). A4 enregistre les données d'E2.3 (PO-11). Version jouable : `D:\Projects\Pandora-jeu\Pandora-0.3.0-demo\pandora.exe` (hors dépôt).
 2. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182. À la fin d'E2.2 : essai du produit par l'owner, puis reprise selon ses remarques, surtout visuelles (D198).
 3. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.
 
 ## En attente owner
 
-R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main`.
+R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder.
 
 ## Suivis
 

@@ -3,12 +3,12 @@
   "ici": ["E2", "E2.2", "A6 Recette, partie 1"],
   "maintenant": "E2.2 est en développement : avancer de milliers d'années, faire exploser une étoile, déchirer une planète.",
   "prochain": [
-    "Partie 1 terminée : la réunir à la version principale, avec ton accord",
-    "Puis la partie 2 : la vie des étoiles"
+    "Partie 2, la vie des étoiles : modèle physique, puis spécification",
+    "Puis ton essai du jeu, et la reprise selon tes remarques"
   ],
-  "attente": ["Accepter la réunion de la partie 1 à la version principale"],
+  "attente": [],
   "journal": [
-    { "date": "2026-12-30", "texte": "Partie 1 d'E2.2 terminée : 45 critères sur 45, démonstrations validées" },
+    { "date": "2026-12-30", "texte": "Partie 1 d'E2.2 terminée et réunie à la version principale : 45 critères sur 45, démonstrations validées" },
     { "date": "2026-12-30", "texte": "Images validées : étoile à neutrons, trou noir, amas de débris et 3I/ATLAS. La nouvelle version est aussi fluide que la précédente" },
     { "date": "2026-12-30", "texte": "Mesure de fluidité jouée : 165 images par seconde partout, même pendant une avance de 10 000 ans ; un seuil manqué de peu, le temps affiché prend 0,1 % de retard" },
     { "date": "2026-12-30", "texte": "Recette de la partie 1 : tous les tests sont verts, 41 critères sur 45 validés" },
