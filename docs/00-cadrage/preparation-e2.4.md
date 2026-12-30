@@ -102,6 +102,9 @@ Nombre de gros morceaux à fixer par un banc de mesure ; ordre de grandeur propo
 1. disque noir et matière brillante, limite affichée ;
 2. lumière déviée : fond d'étoiles déformé, anneau de lumière, disque vu par-dessus et par-dessous. Dernier lot de la partie 4, qui peut se livrer sans lui.
 
+**Référence visuelle (D200)** : observations et simulations scientifiques, pas une illustration. Un trou noir sans matière proche reste un disque noir ; la lumière
+déviée n'y change que les étoiles autour.
+
 À prévoir dès le premier lot, pour ne pas le refaire : garder séparés le trou noir, sa matière et le fond de ciel. La difficulté du second est que les
 étoiles sont dessinées une à une : les dévier demande soit de déplacer chaque étoile, soit de passer par une image du ciel entier. Un essai comparera les
 deux. `perimetre.md` place aujourd'hui la lumière déviée après E3 : ligne à réviser.

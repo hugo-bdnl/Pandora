@@ -336,6 +336,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Visiteurs réels, solution de 3I** : JPL n° 55, temporaire. La relire avant la recette (`python tools/data/cli.py visitors` s'arrête si le numéro change).
 - **Visiteur au niveau analytique, presque-parabole (A5a)** : refus seulement si `v∞² ≤ 0` ou trajectoire rectiligne ; tout près de la parabole et loin du périastre, le saut peut dépasser le mètre, comme `TOL-106` (a) l'admet.
 - **Visiteur planifié « À la date » (A5b)** : en N-corps, le centre à une date future n'est pas connu ; avertissements et aperçu valent pour la date affichée, dit à l'écran, et un « hors bornes » n'est jugé qu'à la date.
+- **PC plus lent depuis le 2026-12-24** : la même version E2.1 passe de 179 à 165 images/s et perd un peu plus de temps à 1 an/s (`measurements/e22a-final/ab-debit/LECTURE.md`). Cause non isolée ; à rapprocher de D145.
 - **Fiche, valeur inconnue (A5b)** : plus de badge sur « — », donc plus d'accès à son détail de provenance.
 - Intrusion (`lunes-et-aplatissement.md` § 6.0) : une planète encore liée, sur une orbite très allongée, garde l'ancienne règle loin de l'étoile (fausses intrusions possibles, avance lente) ; la corriger changerait les parties existantes. Rien vu en 120 ans à 0,52 M☉.
 - H-6 : l'attente annoncée couvre l'avance seule ; importer ensuite le scénario exporté la rejoue et coûte autant (mesuré sur H1, 4,1 s puis 4,5 s).
