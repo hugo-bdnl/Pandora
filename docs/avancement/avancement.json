@@ -1,9 +1,9 @@
 {
-  "maj": "2026-12-29",
+  "maj": "2026-12-30",
   "ici": ["E2", "E2.2", "A6 Recette, partie 1"],
   "maintenant": "E2.2 est en développement : avancer de milliers d'années, faire exploser une étoile, déchirer une planète.",
   "prochain": [
-    "Recette de la partie 1 : vérifications, puis mesure de fluidité PC au repos",
+    "Recette de la partie 1, en pause : finir les vérifications, puis mesure de fluidité PC au repos",
     "Puis la partie 2 : la vie des étoiles"
   ],
   "attente": [],
